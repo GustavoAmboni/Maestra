@@ -12,7 +12,7 @@ The rules below are checked automatically on every pull request. If the **PR pol
 | `release` | betas (release candidates) | `develop` (promotion), `spicyfix/*`, `main` (back-merge) |
 | `main`    | stable releases (LTS)     | `release` (promotion), `hotfix/*` |
 
-Nobody pushes to these branches directly; every change goes through a pull request. `develop` is the default branch, so it's where most pull requests go.
+Nobody pushes to these branches directly; every change goes through a pull request. Most pull requests go to `develop`. `main` is the repository's default branch, so pick `develop` as the base when you open one.
 
 ## Workflow
 
