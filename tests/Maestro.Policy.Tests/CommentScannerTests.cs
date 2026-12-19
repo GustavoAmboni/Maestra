@@ -23,6 +23,10 @@ public class CommentScannerTests
     [InlineData(".gitignore", "bin/\n# x")]
     [InlineData(".gitattributes", "  # x")]
     [InlineData("A.CS", "// x")]
+    [InlineData("a.cs", "#if NEVER\n// hidden\n#endif")]
+    [InlineData("a.cs", "#if NEVER\nint a; /* hidden */\n#endif")]
+    [InlineData("a.cs", "#pragma warning disable CS0168 // reason\nclass A {}")]
+    [InlineData("a.cs", "#region r // x\n#endregion")]
     public void Detects_comment(string path, string content)
     {
         Assert.True(CommentScanner.HasComment(path, content));
@@ -32,6 +36,8 @@ public class CommentScannerTests
     [InlineData("a.cs", "var u = \"http://x\";")]
     [InlineData("a.cs", "#region r\nclass A {}\n#endregion")]
     [InlineData("a.cs", "var c = '/'; var s = \"/* x */\";")]
+    [InlineData("a.cs", "#if NEVER\nint a;\n#endif")]
+    [InlineData("a.cs", "#pragma warning disable CS0168\nclass A {}")]
     [InlineData("a.ts", "const u = `http://x`;")]
     [InlineData("a.ts", "const u = 'http://x'; const v = \"//x\";")]
     [InlineData("a.json", "{\"u\":\"http://x\"}")]

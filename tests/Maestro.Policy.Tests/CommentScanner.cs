@@ -48,11 +48,13 @@ public static class CommentScanner
         Scanners[Path.GetExtension(path)](content.TrimStart('\uFEFF'));
 
     static bool CSharpHasComment(string content) =>
-        CSharpSyntaxTree.ParseText(content).GetRoot().DescendantTrivia().Any(t =>
+        CSharpSyntaxTree.ParseText(content).GetRoot().DescendantTrivia(descendIntoTrivia: true).Any(t =>
             t.IsKind(SyntaxKind.SingleLineCommentTrivia)
             || t.IsKind(SyntaxKind.MultiLineCommentTrivia)
             || t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)
-            || t.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia));
+            || t.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia)
+            || ((t.IsKind(SyntaxKind.DisabledTextTrivia) || t.IsKind(SyntaxKind.PreprocessingMessageTrivia))
+                && ScriptHasComment(t.ToString())));
 
     static bool ScriptHasComment(string content) => CStyleHasComment(content, lineComments: true);
 
