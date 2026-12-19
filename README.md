@@ -26,6 +26,10 @@ Maestro closes that gap:
 ## AI-assisted development
 
 This project is developed with the assistance of AI tools (such as [Claude Code](https://claude.com/claude-code)).
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
