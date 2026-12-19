@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Contribution guidelines, community files and PR policy check.
+- Project structure and shared contracts for the Maestro bridge.
