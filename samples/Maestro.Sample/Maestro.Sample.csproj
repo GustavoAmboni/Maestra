@@ -11,4 +11,9 @@
     <ProjectReference Include="..\..\src\Maestro.Generator\Maestro.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\clients\js\dist\*.js" Link="wwwroot\maestro\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
