@@ -11,3 +11,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Contribution guidelines, community files and PR policy check.
 - Project structure and shared contracts for the Maestro bridge.
+- ipc:// transport over named pipes (Unix domain sockets on Linux and macOS) for hosts without a native web channel.
