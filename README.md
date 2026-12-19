@@ -23,6 +23,9 @@ Maestro closes that gap:
 
 🚧 Early stage — the repository has just been started. Nothing is usable yet.
 
+## AI-assisted development
+
+This project is developed with the assistance of AI tools (such as [Claude Code](https://claude.com/claude-code)).
 ## License
 
 Licensed under the [Apache License, Version 2.0](LICENSE).
