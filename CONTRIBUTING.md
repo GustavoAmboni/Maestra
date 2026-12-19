@@ -44,11 +44,13 @@ Use lowercase letters, digits and single hyphens. The number is the GitHub issue
 
 Every pull request from a work, `spicyfix` or `hotfix` branch must link the issue from its branch name. Put `Closes #42`, `Fixes #42` or `Resolves #42` in the description.
 
+Merge commits use the pull request's title and description, so every merge commit carries the issue it fixes. The issue closes when that commit reaches `main`, so an issue stays open while its fix is only in an alpha or a beta.
+
 Promotion and back-merge pull requests, from one main branch into another, don't need an issue.
 
 ## Commit messages
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) in commit messages and pull request titles. The PR title becomes the merge commit's title. For example:
 
 ```
 feat: add IPC bridge for window events
