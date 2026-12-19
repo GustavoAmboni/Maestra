@@ -22,7 +22,7 @@ function checkPolicy({ base, head, sameRepo, body, changedFiles }) {
   }
 
   if (BRANCH_SOURCES[base].includes(head)) {
-    return sameRepo ? [] : [`"${head}" from a fork is not allowed into "${base}". Only this repository's own ${head} branch may be merged here.`];
+    return sameRepo ? [] : [`"${head}" from a fork is not allowed into "${base}". Only this repository's own ${head} branch may be merged here. Open it from a <type>/<issue>-<description> branch instead. Allowed sources: ${allowedSources(base)}.`];
   }
 
   if (!head.includes('/')) {

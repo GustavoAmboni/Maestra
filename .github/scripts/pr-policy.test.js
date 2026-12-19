@@ -38,6 +38,8 @@ test('disallowed sources fail', () => {
 
 test('branch-to-branch PR from a fork fails', () => failsWith({ base: 'release', head: 'develop', sameRepo: false, body: '' }, 'not allowed'));
 
+test('fork message lists allowed sources', () => failsWith({ base: 'release', head: 'develop', sameRepo: false, body: '' }, 'spicyfix/<issue>-<description>'));
+
 test('disallowed source message lists allowed sources', () => failsWith({ head: 'bad-name' }, 'release'));
 
 test('malformed branch names fail with the expected format', () => {
