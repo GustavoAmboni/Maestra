@@ -14,6 +14,7 @@ enum ParameterSource
 {
     Route,
     Payload,
+    CancellationToken,
 }
 
 sealed record LocationInfo(string Path, TextSpan Span, LinePositionSpan LineSpan)
@@ -30,18 +31,21 @@ sealed record DiagnosticInfo(string Id, LocationInfo? Location, EquatableArray<s
         Diagnostic.Create(descriptor, Location?.ToLocation(), Arguments.Select(a => (object)a).ToArray());
 }
 
-sealed record ParameterModel(string Name, string Type, ParameterSource Source, RouteKind RouteKind, int RouteIndex, bool AllowNull);
+sealed record TypeModel(string Name, string JsonKey);
+
+sealed record ParameterModel(string Name, TypeModel Type, ParameterSource Source, RouteKind RouteKind, int RouteIndex, bool AllowNull);
 
 sealed record CueModel(
     string Method,
     RouteTemplate Template,
     EquatableArray<ParameterModel> Parameters,
-    string? ResultType,
+    TypeModel? ResultType,
     bool IsAsync,
     LocationInfo? Location);
 
 sealed record SectionModel(
     string Type,
+    string Using,
     EquatableArray<string> ConstructorParameters,
     EquatableArray<CueModel> Cues,
     EquatableArray<DiagnosticInfo> Diagnostics);

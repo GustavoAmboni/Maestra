@@ -11,12 +11,12 @@ public sealed class MaestroGenerator : IIncrementalGenerator
     {
         var sections = context.SyntaxProvider.ForAttributeWithMetadataName(
             "Maestro.MaestroAttribute",
-            static (node, _) => node is ClassDeclarationSyntax,
+            static (node, _) => node is ClassDeclarationSyntax or RecordDeclarationSyntax,
             static (ctx, _) => SectionReader.Read((INamedTypeSymbol)ctx.TargetSymbol)).Collect();
 
         var strayCues = context.SyntaxProvider.ForAttributeWithMetadataName(
             "Maestro.CueAttribute",
-            static (node, _) => node is MethodDeclarationSyntax,
+            static (node, _) => node is MethodDeclarationSyntax or AccessorDeclarationSyntax,
             static (ctx, _) => StrayCue((IMethodSymbol)ctx.TargetSymbol)).Where(static d => d is not null).Collect();
 
         var jsonTypes = context.SyntaxProvider.ForAttributeWithMetadataName(
@@ -83,9 +83,9 @@ public sealed class MaestroGenerator : IIncrementalGenerator
                 }
                 var jsonTypes = cue.Parameters.Where(p => p.Source == ParameterSource.Payload).Select(p => p.Type);
                 if (cue.ResultType is not null) jsonTypes = jsonTypes.Append(cue.ResultType);
-                foreach (var type in jsonTypes.Where(t => !declared.Contains(t)))
+                foreach (var type in jsonTypes.Where(t => !declared.Contains(t.JsonKey)))
                 {
-                    result.Add(Diagnostic.Create(Diagnostics.MissingJsonType, cue.Location?.ToLocation(), type.Replace("global::", ""), cue.Template.Text));
+                    result.Add(Diagnostic.Create(Diagnostics.MissingJsonType, cue.Location?.ToLocation(), type.JsonKey.Replace("global::", ""), cue.Template.Text));
                 }
             }
         }

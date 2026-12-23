@@ -5,6 +5,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PackageId>Maestro</PackageId>
+    <Description>Calls C# methods from any web front-end over IPC, with routes generated at compile time.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>

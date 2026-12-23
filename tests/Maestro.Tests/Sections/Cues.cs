@@ -21,14 +21,14 @@ public static class Cues
 {
     public static readonly IRouteTable Routes = MaestroRoutes.Create(TestJson.Default);
 
-    public static async Task<string> Invoke(string route, string? payload = null, IServiceProvider? services = null)
+    public static async Task<string> Invoke(string route, string? payload = null, IServiceProvider? services = null, CancellationToken cancellationToken = default)
     {
         Assert.True(Routes.TryMatch(route, out var handler, out var values), $"No match for '{route}'.");
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
             var bytes = payload is null ? ReadOnlyMemory<byte>.Empty : Encoding.UTF8.GetBytes(payload);
-            await handler(new CueCall(values, bytes, writer, services ?? FakeServices.None, CancellationToken.None));
+            await handler(new CueCall(values, bytes, writer, services ?? FakeServices.None, cancellationToken));
         }
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
