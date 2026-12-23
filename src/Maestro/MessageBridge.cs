@@ -1,10 +1,13 @@
+using System.Buffers;
+using System.Text;
+
 namespace Maestro;
 
 public sealed class MessageBridge : IDisposable
 {
     readonly Orchestrator orchestrator;
     readonly IMaestroChannel channel;
-    volatile bool disposed;
+    readonly CancellationTokenSource stopping = new();
 
     public MessageBridge(Orchestrator orchestrator, IMaestroChannel channel)
     {
@@ -15,15 +18,26 @@ public sealed class MessageBridge : IDisposable
 
     public void Dispose()
     {
-        disposed = true;
         channel.MessageReceived -= OnMessage;
+        stopping.Cancel();
     }
 
-    void OnMessage(string message) => _ = Task.Run(() => RespondAsync(message));
+    void OnMessage(string message)
+    {
+        if (orchestrator.TryEnter())
+        {
+            _ = Task.Run(() => RespondAsync(message));
+            return;
+        }
+        var busy = new ArrayBufferWriter<byte>();
+        Orchestrator.WriteBusy(Encoding.UTF8.GetBytes(message), busy);
+        channel.Send(Encoding.UTF8.GetString(busy.WrittenSpan));
+    }
 
     async Task RespondAsync(string message)
     {
-        var response = await orchestrator.HandleAsync(message).ConfigureAwait(false);
-        if (!disposed) channel.Send(response);
+        var response = new ArrayBufferWriter<byte>();
+        await orchestrator.RunAsync(Encoding.UTF8.GetBytes(message), response, stopping.Token).ConfigureAwait(false);
+        if (!stopping.IsCancellationRequested) channel.Send(Encoding.UTF8.GetString(response.WrittenSpan));
     }
 }
