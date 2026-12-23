@@ -50,6 +50,14 @@ public class DispatchTests
             """{"id":null,"ok":false,"error":{"code":"bad_request","message":"Malformed request."}}""",
             await Run(request, Empty));
 
+    [Theory]
+    [InlineData("""{"id":8,"route":"fetch/\ud83d"}""")]
+    [InlineData("""{"id":8,"\ud83d":1,"route":"a"}""")]
+    public async Task Broken_unicode_is_a_bad_request_that_keeps_the_id(string request) =>
+        Assert.Equal(
+            """{"id":8,"ok":false,"error":{"code":"bad_request","message":"Malformed request."}}""",
+            await Run(request, With("a", c => c.Data.WriteNullValue())));
+
     [Fact]
     public async Task Missing_route_keeps_the_id() =>
         Assert.Equal(

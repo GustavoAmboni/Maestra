@@ -57,7 +57,7 @@ static class RequestReader
                 return false;
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
             error = "Malformed request.";
             return false;
