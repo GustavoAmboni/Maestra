@@ -21,7 +21,38 @@ Maestro closes that gap:
 
 ## Status
 
-🚧 Early stage — the repository has just been started. Nothing is usable yet.
+🚧 Early stage — the bridge works end to end; APIs may still change.
+
+## Quick start
+
+Back-end (C#):
+
+```csharp
+[Maestro]
+public class UsersSection
+{
+    [Cue("fetch/user/{id}")]
+    public User GetById(int id) => new(id, $"User {id}", $"user{id}@example.com");
+}
+
+[JsonSerializable(typeof(User))]
+public partial class AppJson : JsonSerializerContext;
+
+new PhotinoWindow()
+    .UseMaestro(new Orchestrator(MaestroRoutes.Create(AppJson.Default)))
+    .Load("app://localhost/index.html")
+    .WaitForClose();
+```
+
+Front-end (any framework):
+
+```typescript
+import { maestro } from '@maestro/client';
+
+const user = await maestro.play('fetch/user/42');
+```
+
+See `samples/Maestro.Sample` for a complete app.
 
 ## AI-assisted development
 
