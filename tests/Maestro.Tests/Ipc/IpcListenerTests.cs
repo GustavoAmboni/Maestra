@@ -24,6 +24,11 @@ public class IpcListenerTests
 
     static Task Send(Stream stream, string text) => FrameWriter.WriteAsync(stream, Encoding.UTF8.GetBytes(text)).AsTask();
 
+    static async Task SendAll(Stream stream, int count)
+    {
+        for (var i = 0; i < count; i++) await Send(stream, "x");
+    }
+
     static async Task<string?> Receive(FrameReader reader) =>
         await reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)) is { } frame ? Encoding.UTF8.GetString(frame.Span) : null;
 
@@ -110,6 +115,79 @@ public class IpcListenerTests
         using var goodReader = new FrameReader(good, 1024);
         await Send(good, "still here");
         Assert.Equal("still here", await Receive(goodReader));
+    }
+
+    [Fact]
+    public async Task Clients_that_connect_and_leave_do_not_stop_the_listener()
+    {
+        var name = NewName();
+        await using var listener = IpcListener.Start("ipc://" + name, Echo);
+
+        for (var i = 0; i < 300; i++)
+        {
+            var visitor = await Connect(name);
+            await visitor.DisposeAsync();
+        }
+
+        await using var client = await Connect(name);
+        using var reader = new FrameReader(client, 1024);
+        await Send(client, "still here");
+        Assert.Equal("still here", await Receive(reader));
+    }
+
+    [Theory]
+    [InlineData("ipc://anonymous")]
+    public void Start_reports_a_name_it_cannot_listen_on(string address) =>
+        Assert.ThrowsAny<Exception>(() => IpcListener.Start(address, Echo));
+
+    [Fact]
+    public async Task Start_reports_a_name_already_in_use()
+    {
+        var address = "ipc://" + NewName();
+        await using var first = IpcListener.Start(address, Echo);
+
+        Assert.ThrowsAny<Exception>(() => IpcListener.Start(address, Echo));
+    }
+
+    [Fact]
+    public async Task Handler_failure_closes_the_connection()
+    {
+        var name = NewName();
+        await using var listener = IpcListener.Start("ipc://" + name, (_, _, _) => throw new InvalidOperationException("kaboom"));
+        await using var client = await Connect(name);
+        using var reader = new FrameReader(client, 1024);
+
+        await Send(client, "hello");
+
+        var closed = await Record.ExceptionAsync(async () => Assert.Null(await Receive(reader)));
+        Assert.True(closed is null or IOException, closed?.ToString());
+    }
+
+    [Fact]
+    public async Task Connection_is_not_read_while_too_many_calls_are_pending()
+    {
+        var name = NewName();
+        var gate = new TaskCompletionSource();
+        var started = 0;
+        await using var listener = IpcListener.Start(
+            "ipc://" + name,
+            async (request, response, cancellationToken) =>
+            {
+                Interlocked.Increment(ref started);
+                await gate.Task.WaitAsync(cancellationToken);
+                response.Write(request.Span);
+            },
+            new IpcOptions { MaxPendingCalls = 2 });
+        await using var client = await Connect(name);
+        using var reader = new FrameReader(client, 1024);
+
+        var sends = SendAll(client, 5);
+        await Task.Delay(300);
+        Assert.Equal(2, Volatile.Read(ref started));
+
+        gate.SetResult();
+        for (var i = 0; i < 5; i++) Assert.Equal("x", await Receive(reader));
+        await sends;
     }
 
     [Fact]
