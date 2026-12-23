@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Maestro.Generator;
 
@@ -8,27 +9,28 @@ static class Emitter
     const string TypeInfo = "global::System.Text.Json.Serialization.Metadata.JsonTypeInfo";
     const string Runtime = "global::Maestro.CueRuntime";
 
-    sealed record Entry(int Index, string Section, EquatableArray<string> ConstructorParameters, CueModel Cue);
+    sealed record Entry(int Index, SectionModel Section, CueModel Cue);
 
     public static string Emit(IReadOnlyList<SectionModel> sections)
     {
         var entries = sections
             .SelectMany(s => s.Cues.Select(c => (s, c)))
-            .Select((pair, index) => new Entry(index, pair.s.Type, pair.s.ConstructorParameters, pair.c))
+            .Select((pair, index) => new Entry(index, pair.s, pair.c))
             .ToList();
         var jsonTypes = new List<string>();
         foreach (var entry in entries)
         {
             foreach (var parameter in entry.Cue.Parameters.Where(p => p.Source == ParameterSource.Payload))
             {
-                if (!jsonTypes.Contains(parameter.Type)) jsonTypes.Add(parameter.Type);
+                if (!jsonTypes.Contains(parameter.Type.Name)) jsonTypes.Add(parameter.Type.Name);
             }
-            if (entry.Cue.ResultType is { } result && !jsonTypes.Contains(result)) jsonTypes.Add(result);
+            if (entry.Cue.ResultType is { } result && !jsonTypes.Contains(result.Name)) jsonTypes.Add(result.Name);
         }
         var maxSegments = entries.Max(e => e.Cue.Template.Segments.Length);
 
         var b = new StringBuilder();
         b.AppendLine("#nullable enable");
+        b.AppendLine("#pragma warning disable CS0612, CS0618");
         b.AppendLine();
         b.AppendLine("namespace Maestro.Generated");
         b.AppendLine("{");
@@ -49,7 +51,7 @@ static class Emitter
         b.AppendLine();
         b.AppendLine($"            public Table({Resolver} json)");
         b.AppendLine("            {");
-        b.AppendLine("                var options = new global::System.Text.Json.JsonSerializerOptions(global::System.Text.Json.JsonSerializerDefaults.Web) { TypeInfoResolver = json };");
+        b.AppendLine($"                var options = {Runtime}.JsonOptions(json);");
         for (var i = 0; i < jsonTypes.Count; i++)
         {
             b.AppendLine($"                json{i} = {Runtime}.TypeInfo<{jsonTypes[i]}>(json, options);");
@@ -89,7 +91,7 @@ static class Emitter
                 var segments = entry.Cue.Template.Segments;
                 var conditions = Enumerable.Range(0, segments.Length)
                     .Where(i => !segments[i].IsParameter)
-                    .Select(i => $"{Runtime}.Is(route, s[{i}], \"{segments[i].Text}\")")
+                    .Select(i => $"{Runtime}.Is(route, s[{i}], {SymbolDisplay.FormatLiteral(segments[i].Text, quote: true)})")
                     .ToList();
                 var parameterSlots = Enumerable.Range(0, segments.Length).Where(i => segments[i].IsParameter).Select(i => $"s[{i}]").ToList();
                 var values = parameterSlots.Count == 0
@@ -122,26 +124,27 @@ static class Emitter
     static void EmitHandler(StringBuilder b, Entry entry, List<string> jsonTypes)
     {
         var cue = entry.Cue;
-        var asyncModifier = cue.IsAsync ? "async " : "";
+        var isAsync = cue.IsAsync || entry.Section.Using.StartsWith("await");
+        var asyncModifier = isAsync ? "async " : "";
         b.AppendLine($"            private {asyncModifier}global::System.Threading.Tasks.ValueTask Cue{entry.Index}(global::Maestro.CueCall call)");
         b.AppendLine("            {");
         for (var i = 0; i < cue.Parameters.Length; i++)
         {
             var p = cue.Parameters[i];
-            var value = p.Source == ParameterSource.Payload
-                ? $"{Runtime}.ReadPayload(call.Payload, json{jsonTypes.IndexOf(p.Type)}, \"{p.Name}\", {(p.AllowNull ? "true" : "false")}){(p.AllowNull ? "" : "!")}"
-                : p.RouteKind switch
-                {
-                    RouteKind.String => $"call.Values[{p.RouteIndex}].ToString()",
-                    RouteKind.Enum => $"{Runtime}.ParseEnum<{p.Type}>(call.Values[{p.RouteIndex}], \"{p.Name}\")",
-                    _ => $"{Runtime}.Parse<{p.Type}>(call.Values[{p.RouteIndex}], \"{p.Name}\")",
-                };
+            var value = (p.Source, p.RouteKind) switch
+            {
+                (ParameterSource.CancellationToken, _) => "call.CancellationToken",
+                (ParameterSource.Payload, _) => $"{Runtime}.ReadPayload(call.Payload, json{jsonTypes.IndexOf(p.Type.Name)}, \"{p.Name}\", {(p.AllowNull ? "true" : "false")}){(p.AllowNull ? "" : "!")}",
+                (_, RouteKind.String) => $"call.Values[{p.RouteIndex}].ToString()",
+                (_, RouteKind.Enum) => $"{Runtime}.ParseEnum<{p.Type.Name}>(call.Values[{p.RouteIndex}], \"{p.Name}\")",
+                _ => $"{Runtime}.Parse<{p.Type.Name}>(call.Values[{p.RouteIndex}], \"{p.Name}\")",
+            };
             b.AppendLine($"                var arg{i} = {value};");
         }
-        var services = string.Join(", ", entry.ConstructorParameters.Select(t => $"{Runtime}.Service<{t}>(call.Services)"));
-        b.AppendLine($"                var section = new {entry.Section}({services});");
+        var services = string.Join(", ", entry.Section.ConstructorParameters.Select(t => $"{Runtime}.Service<{t}>(call.Services)"));
+        b.AppendLine($"                {entry.Section.Using}var section = new {entry.Section.Type}({services});");
         var arguments = string.Join(", ", Enumerable.Range(0, cue.Parameters.Length).Select(i => $"arg{i}"));
-        var invocation = $"section.{cue.Method}({arguments})";
+        var invocation = $"section.@{cue.Method}({arguments})";
         if (cue.IsAsync) invocation = $"await {invocation}.ConfigureAwait(false)";
         if (cue.ResultType is null)
         {
@@ -151,9 +154,9 @@ static class Emitter
         else
         {
             b.AppendLine($"                var result = {invocation};");
-            b.AppendLine($"                global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json{jsonTypes.IndexOf(cue.ResultType)});");
+            b.AppendLine($"                global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json{jsonTypes.IndexOf(cue.ResultType.Name)});");
         }
-        if (!cue.IsAsync) b.AppendLine("                return default;");
+        if (!isAsync) b.AppendLine("                return default;");
         b.AppendLine("            }");
     }
 }

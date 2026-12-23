@@ -19,8 +19,37 @@ public class EmitTests
         Assert.Empty(output.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error && d.Location.SourceTree == generated));
     }
 
+    [Theory]
+    [InlineData("""[Maestro] public record A { [Cue("x")] public User X() => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x")] public User @event() => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x")] public async Task<User> await() => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue(@"a""b\c")] public User X() => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x"), Obsolete] public User X() => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x"), Obsolete("old")] public User X() => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x")] public List<string?> X(Dictionary<string, string?> values) => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x")] public Task<List<string?>?> X(Dictionary<string, string?>? values) => null!; }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x")] public int? X(int? value) => null; }""")]
+    public void Unusual_sections_compile_without_warnings(string section)
+    {
+        const string json = """
+            [JsonSerializable(typeof(List<string>))]
+            [JsonSerializable(typeof(Dictionary<string, string>))]
+            [JsonSerializable(typeof(int?))]
+            public partial class MoreJson : JsonSerializerContext;
+
+            """;
+
+        var (diagnostics, sources, output) = GeneratorHarness.Run(Fixtures.Usings + Fixtures.Json + json + section);
+        var generated = output.SyntaxTrees.Last();
+
+        Assert.Empty(diagnostics);
+        Assert.Single(sources);
+        Assert.Empty(output.GetDiagnostics().Where(d => d.Severity >= Microsoft.CodeAnalysis.DiagnosticSeverity.Warning && d.Location.SourceTree == generated));
+    }
+
     const string Expected = """
 #nullable enable
+#pragma warning disable CS0612, CS0618
 
 namespace Maestro.Generated
 {
@@ -47,7 +76,7 @@ namespace Maestro.Generated
 
             public Table(global::System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver json)
             {
-                var options = new global::System.Text.Json.JsonSerializerOptions(global::System.Text.Json.JsonSerializerDefaults.Web) { TypeInfoResolver = json };
+                var options = global::Maestro.CueRuntime.JsonOptions(json);
                 json0 = global::Maestro.CueRuntime.TypeInfo<int>(json, options);
                 json1 = global::Maestro.CueRuntime.TypeInfo<global::System.Collections.Generic.IEnumerable<global::Maestro.Tests.Sections.User>>(json, options);
                 json2 = global::Maestro.CueRuntime.TypeInfo<global::Maestro.Tests.Sections.User>(json, options);
@@ -140,7 +169,7 @@ namespace Maestro.Generated
             private global::System.Threading.Tasks.ValueTask Cue0(global::Maestro.CueCall call)
             {
                 var section = new global::Maestro.Tests.Sections.CounterSection(global::Maestro.CueRuntime.Service<global::Maestro.Tests.Sections.ICounter>(call.Services));
-                var result = section.Next();
+                var result = section.@Next();
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json0);
                 return default;
             }
@@ -148,7 +177,7 @@ namespace Maestro.Generated
             private global::System.Threading.Tasks.ValueTask Cue1(global::Maestro.CueCall call)
             {
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = section.GetAll();
+                var result = section.@GetAll();
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json1);
                 return default;
             }
@@ -157,7 +186,7 @@ namespace Maestro.Generated
             {
                 var arg0 = global::Maestro.CueRuntime.Parse<int>(call.Values[0], "id");
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = section.GetById(arg0);
+                var result = section.@GetById(arg0);
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json2);
                 return default;
             }
@@ -165,7 +194,7 @@ namespace Maestro.Generated
             private global::System.Threading.Tasks.ValueTask Cue3(global::Maestro.CueCall call)
             {
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = section.Me();
+                var result = section.@Me();
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json2);
                 return default;
             }
@@ -175,7 +204,7 @@ namespace Maestro.Generated
                 var arg0 = global::Maestro.CueRuntime.Parse<int>(call.Values[0], "id");
                 var arg1 = global::Maestro.CueRuntime.ReadPayload(call.Payload, json3, "changes", false)!;
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = section.Update(arg0, arg1);
+                var result = section.@Update(arg0, arg1);
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json2);
                 return default;
             }
@@ -184,14 +213,14 @@ namespace Maestro.Generated
             {
                 var arg0 = global::Maestro.CueRuntime.Parse<int>(call.Values[0], "id");
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = await section.GetAsync(arg0).ConfigureAwait(false);
+                var result = await section.@GetAsync(arg0).ConfigureAwait(false);
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json2);
             }
 
             private global::System.Threading.Tasks.ValueTask Cue6(global::Maestro.CueCall call)
             {
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                section.Ping();
+                section.@Ping();
                 call.Data.WriteNullValue();
                 return default;
             }
@@ -199,7 +228,7 @@ namespace Maestro.Generated
             private global::System.Threading.Tasks.ValueTask Cue7(global::Maestro.CueCall call)
             {
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = section.Boom();
+                var result = section.@Boom();
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json2);
                 return default;
             }
@@ -210,7 +239,7 @@ namespace Maestro.Generated
                 var arg1 = global::Maestro.CueRuntime.ParseEnum<global::Maestro.Tests.Sections.Tone>(call.Values[1], "tone");
                 var arg2 = global::Maestro.CueRuntime.Parse<global::System.Guid>(call.Values[2], "key");
                 var section = new global::Maestro.Tests.Sections.UsersSection();
-                var result = section.Echo(arg0, arg1, arg2);
+                var result = section.@Echo(arg0, arg1, arg2);
                 global::System.Text.Json.JsonSerializer.Serialize(call.Data, result!, json4);
                 return default;
             }

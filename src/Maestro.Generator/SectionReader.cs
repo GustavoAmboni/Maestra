@@ -7,6 +7,8 @@ static class SectionReader
 {
     public static readonly SymbolDisplayFormat TypeFormat = SymbolDisplayFormat.FullyQualifiedFormat;
 
+    static readonly SymbolDisplayFormat NullableTypeFormat = TypeFormat.AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
     public static SectionModel Read(INamedTypeSymbol type)
     {
         var diagnostics = ImmutableArray.CreateBuilder<DiagnosticInfo>();
@@ -17,7 +19,7 @@ static class SectionReader
             diagnostics.Add(Info("MAESTRO009", type.Locations.FirstOrDefault(), typeName));
         }
         var constructorParameters = publicConstructors.Count == 1
-            ? publicConstructors[0].Parameters.Select(p => p.Type.ToDisplayString(TypeFormat)).ToImmutableArray()
+            ? publicConstructors[0].Parameters.Select(p => ModelOf(p.Type).Name).ToImmutableArray()
             : ImmutableArray<string>.Empty;
         var cues = ImmutableArray.CreateBuilder<CueModel>();
         foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
@@ -29,6 +31,7 @@ static class SectionReader
         }
         return new SectionModel(
             typeName,
+            UsingOf(type),
             new EquatableArray<string>(constructorParameters),
             new EquatableArray<CueModel>(cues.ToImmutable()),
             new EquatableArray<DiagnosticInfo>(diagnostics.ToImmutable()));
@@ -37,11 +40,30 @@ static class SectionReader
     public static DiagnosticInfo Info(string id, Location? location, params string[] arguments) =>
         new(id, LocationInfo.From(location), new EquatableArray<string>(arguments.ToImmutableArray()));
 
+    static TypeModel ModelOf(ITypeSymbol type) =>
+        new(type.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(NullableTypeFormat), type.ToDisplayString(TypeFormat));
+
+    static string UsingOf(INamedTypeSymbol type)
+    {
+        var interfaces = type.AllInterfaces.Select(i => i.ToDisplayString(TypeFormat)).ToList();
+        if (interfaces.Contains("global::System.IAsyncDisposable")) return "await using ";
+        return interfaces.Contains("global::System.IDisposable") ? "using " : "";
+    }
+
+    static bool IsCallable(IMethodSymbol method) =>
+        method.MethodKind == MethodKind.Ordinary
+        && !method.IsStatic
+        && !method.IsGenericMethod
+        && method.DeclaredAccessibility == Accessibility.Public
+        && method.Parameters.All(p => p.RefKind == RefKind.None)
+        && !(method.IsAsync && method.ReturnsVoid)
+        && method.ReturnType.OriginalDefinition.ToDisplayString(TypeFormat) != "global::System.Collections.Generic.IAsyncEnumerable<T>";
+
     static bool IsReachable(INamedTypeSymbol type)
     {
         for (var current = type; current is not null; current = current.ContainingType)
         {
-            if (current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)) return false;
+            if (current.IsFileLocal || current.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)) return false;
         }
         return true;
     }
@@ -51,7 +73,7 @@ static class SectionReader
         var location = method.Locations.FirstOrDefault();
         var methodName = $"{typeName.Replace("global::", "")}.{method.Name}";
         var text = cue.ConstructorArguments.Length == 1 ? cue.ConstructorArguments[0].Value as string ?? "" : "";
-        if (method.IsStatic || method.IsGenericMethod || method.DeclaredAccessibility != Accessibility.Public || method.Parameters.Any(p => p.RefKind != RefKind.None))
+        if (!IsCallable(method))
         {
             diagnostics.Add(Info("MAESTRO005", location, methodName));
             return null;
@@ -75,8 +97,13 @@ static class SectionReader
         var payloads = new List<string>();
         foreach (var parameter in method.Parameters)
         {
-            var parameterType = parameter.Type.ToDisplayString(TypeFormat);
+            var parameterType = ModelOf(parameter.Type);
             var routeIndex = routeNames.FindIndex(n => string.Equals(n, parameter.Name, StringComparison.OrdinalIgnoreCase));
+            if (routeIndex < 0 && parameterType.JsonKey == "global::System.Threading.CancellationToken")
+            {
+                parameters.Add(new ParameterModel(parameter.Name, parameterType, ParameterSource.CancellationToken, RouteKind.String, -1, false));
+                continue;
+            }
             if (routeIndex < 0)
             {
                 payloads.Add(parameter.Name);
@@ -87,7 +114,7 @@ static class SectionReader
             var kind = RouteKindOf(parameter.Type);
             if (kind is null)
             {
-                diagnostics.Add(Info("MAESTRO004", location, parameter.Name, methodName, parameterType));
+                diagnostics.Add(Info("MAESTRO004", location, parameter.Name, methodName, parameterType.JsonKey));
                 valid = false;
                 continue;
             }
@@ -113,15 +140,15 @@ static class SectionReader
         return parsable ? RouteKind.Parsable : null;
     }
 
-    static (string? ResultType, bool IsAsync) ResultOf(ITypeSymbol returnType)
+    static (TypeModel? ResultType, bool IsAsync) ResultOf(ITypeSymbol returnType)
     {
         if (returnType.SpecialType == SpecialType.System_Void) return (null, false);
         var definition = returnType.OriginalDefinition.ToDisplayString(TypeFormat);
         if (definition is "global::System.Threading.Tasks.Task" or "global::System.Threading.Tasks.ValueTask") return (null, true);
         if (definition is "global::System.Threading.Tasks.Task<TResult>" or "global::System.Threading.Tasks.ValueTask<TResult>")
         {
-            return (((INamedTypeSymbol)returnType).TypeArguments[0].ToDisplayString(TypeFormat), true);
+            return (ModelOf(((INamedTypeSymbol)returnType).TypeArguments[0]), true);
         }
-        return (returnType.ToDisplayString(TypeFormat), false);
+        return (ModelOf(returnType), false);
     }
 }
