@@ -8,9 +8,9 @@ describe('createClient', () => {
     const client = createClient(transport);
 
     const user = client.play<{ id: number }>('fetch/user/42');
-    transport.deliver('{"id":1,"ok":true,"data":{"id":42}}');
+    transport.respond(0, { ok: true, data: { id: 42 } });
 
-    expect(transport.sent).toEqual(['{"id":1,"route":"fetch/user/42"}']);
+    expect(transport.requests).toEqual([{ id: expect.any(Number), route: 'fetch/user/42' }]);
     await expect(user).resolves.toEqual({ id: 42 });
   });
 
@@ -19,7 +19,9 @@ describe('createClient', () => {
 
     void createClient(transport).play('update/user/42', { name: 'Ana', email: 'ana@example.com' });
 
-    expect(transport.sent).toEqual(['{"id":1,"route":"update/user/42","payload":{"name":"Ana","email":"ana@example.com"}}']);
+    expect(transport.requests).toEqual([
+      { id: expect.any(Number), route: 'update/user/42', payload: { name: 'Ana', email: 'ana@example.com' } },
+    ]);
   });
 
   it('sends an explicit null payload', () => {
@@ -27,7 +29,7 @@ describe('createClient', () => {
 
     void createClient(transport).play('x', null);
 
-    expect(transport.sent).toEqual(['{"id":1,"route":"x","payload":null}']);
+    expect(transport.requests).toEqual([{ id: expect.any(Number), route: 'x', payload: null }]);
   });
 
   it('matches responses to calls by id', async () => {
@@ -36,8 +38,8 @@ describe('createClient', () => {
 
     const first = client.play('a');
     const second = client.play('b');
-    transport.deliver('{"id":2,"ok":true,"data":"second"}');
-    transport.deliver('{"id":1,"ok":true,"data":"first"}');
+    transport.respond(1, { ok: true, data: 'second' });
+    transport.respond(0, { ok: true, data: 'first' });
 
     await expect(first).resolves.toBe('first');
     await expect(second).resolves.toBe('second');
@@ -47,7 +49,7 @@ describe('createClient', () => {
     const transport = new FakeTransport();
     const call = createClient(transport).play('nope');
 
-    transport.deliver('{"id":1,"ok":false,"error":{"code":"not_found","message":"No cue matches route \'nope\'."}}');
+    transport.respond(0, { ok: false, error: { code: 'not_found', message: "No cue matches route 'nope'." } });
 
     const error = await call.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(MaestroError);
@@ -59,10 +61,22 @@ describe('createClient', () => {
     const call = createClient(transport).play('a');
 
     transport.deliver('garbage');
-    transport.deliver('{"id":99,"ok":true,"data":1}');
+    transport.deliver('{"id":-1,"ok":true,"data":1}');
     transport.deliver('{"id":null,"ok":false,"error":{"code":"bad_request","message":"m"}}');
-    transport.deliver('{"id":1,"ok":true,"data":"late"}');
+    transport.respond(0, { type: 'not a response' });
+    transport.respond(0, { ok: true, data: 'late' });
 
     await expect(call).resolves.toBe('late');
+  });
+
+  it('does not take answers meant for an earlier client on the same channel', async () => {
+    const transport = new FakeTransport();
+    void createClient(transport).play('slow/export');
+    const call = createClient(transport).play('fetch/user/42');
+
+    transport.respond(0, { ok: true, data: 'export' });
+    transport.respond(1, { ok: true, data: 'user' });
+
+    await expect(call).resolves.toBe('user');
   });
 });

@@ -25,9 +25,27 @@ Maestro closes that gap:
 
 ## Quick start
 
-Back-end (C#):
+Maestro isn't on NuGet or npm yet. To try it, clone the repository and run the sample. You need the .NET 11 SDK and Node.js:
+
+```bash
+npm ci --prefix clients/js
+npm run build --prefix clients/js
+dotnet run --project samples/Maestro.Sample
+```
+
+Back-end (C#), with the front-end served by its own dev server:
 
 ```csharp
+using System.Text.Json.Serialization;
+using Maestro;
+using Maestro.Generated;
+using Maestro.Photino;
+using Photino.NET;
+
+namespace MyApp;
+
+public record User(int Id, string Name, string Email);
+
 [Maestro]
 public class UsersSection
 {
@@ -38,10 +56,15 @@ public class UsersSection
 [JsonSerializable(typeof(User))]
 public partial class AppJson : JsonSerializerContext;
 
-new PhotinoWindow()
-    .UseMaestro(new Orchestrator(MaestroRoutes.Create(AppJson.Default)))
-    .Load("app://localhost/index.html")
-    .WaitForClose();
+static class Program
+{
+    [STAThread]
+    static void Main() =>
+        new PhotinoWindow()
+            .UseMaestro(new Orchestrator(MaestroRoutes.Create(AppJson.Default)))
+            .Load(new Uri("http://localhost:5173"))
+            .WaitForClose();
+}
 ```
 
 Front-end (any framework):
@@ -49,10 +72,18 @@ Front-end (any framework):
 ```typescript
 import { maestro } from '@maestro/client';
 
-const user = await maestro.play('fetch/user/42');
+type User = { id: number; name: string; email: string };
+
+const user = await maestro.play<User>('fetch/user/42');
 ```
 
-See `samples/Maestro.Sample` for a complete app.
+Good to know:
+
+- Encode text you put in a route, as you would in a URL: `` `fetch/file/${encodeURIComponent(name)}` ``.
+- Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
+- To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
+
+[`samples/Maestro.Sample`](samples/Maestro.Sample) shows how to serve built front-end files without a dev server.
 
 ## AI-assisted development
 

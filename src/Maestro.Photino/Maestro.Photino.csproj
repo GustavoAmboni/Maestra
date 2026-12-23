@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PackageId>Maestro.Photino</PackageId>
+    <Description>Runs a Maestro app in a cross-platform Photino window.</Description>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
   </PropertyGroup>
 
   <ItemGroup>
@@ -11,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Maestro\Maestro.csproj" />
+    <ProjectReference Include="..\Maestro\Maestro.csproj" PrivateAssets="none" />
   </ItemGroup>
 
   <ItemGroup>

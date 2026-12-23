@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Maestro.Photino.Tests;
 
 public class PhotinoChannelTests
@@ -16,20 +18,37 @@ public class PhotinoChannelTests
     }
 
     [Fact]
-    public void Send_runs_on_the_window_dispatcher()
+    public void Sends_are_batched_on_the_window_dispatcher_in_order()
     {
-        var log = new List<string>();
+        using var busy = new ManualResetEventSlim();
+        using var entered = new ManualResetEventSlim();
+        using var done = new CountdownEvent(100);
+        var sent = new ConcurrentQueue<string>();
+        var dispatches = 0;
         var channel = new PhotinoChannel(
             _ => { },
-            message => log.Add("send " + message),
+            message =>
+            {
+                sent.Enqueue(message);
+                done.Signal();
+            },
             work =>
             {
-                log.Add("dispatch");
+                Interlocked.Increment(ref dispatches);
+                entered.Set();
+                busy.Wait();
                 work();
             });
 
-        channel.Send("x");
+        channel.Send("0");
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+        for (var i = 1; i < 100; i++) channel.Send(i.ToString());
+        Assert.Equal(1, Volatile.Read(ref dispatches));
+        Assert.Empty(sent);
+        busy.Set();
 
-        Assert.Equal(["dispatch", "send x"], log);
+        Assert.True(done.Wait(TimeSpan.FromSeconds(5)));
+        Assert.Equal(Enumerable.Range(0, 100).Select(i => i.ToString()), sent);
+        Assert.InRange(Volatile.Read(ref dispatches), 1, 5);
     }
 }

@@ -10,13 +10,18 @@ static class Program
     static void Main()
     {
         var root = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (!File.Exists(Path.Combine(root, "maestro", "index.js")))
+        {
+            Console.Error.WriteLine("Build the JS client first: npm ci --prefix clients/js && npm run build --prefix clients/js");
+            Environment.Exit(1);
+        }
         new PhotinoWindow()
             .SetTitle("Maestro sample")
             .SetSize(800, 600)
             .Center()
             .RegisterCustomSchemeHandler("app", (object sender, string scheme, string url, out string contentType) => Serve(root, url, out contentType))
             .UseMaestro(new Orchestrator(MaestroRoutes.Create(AppJson.Default)))
-            .Load("app://localhost/index.html")
+            .Load(new Uri("app://localhost/index.html"))
             .WaitForClose();
     }
 
@@ -32,6 +37,8 @@ static class Program
         {
             ".html" => "text/html",
             ".js" => "text/javascript",
+            ".css" => "text/css",
+            ".svg" => "image/svg+xml",
             _ => "application/octet-stream",
         };
         return File.OpenRead(file);

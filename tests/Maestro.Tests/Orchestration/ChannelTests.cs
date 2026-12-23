@@ -65,6 +65,55 @@ public class ChannelTests
     }
 
     [Fact]
+    public void Calls_waiting_for_a_thread_count_towards_the_limit()
+    {
+        const int limit = 200;
+        using var gate = new ManualResetEventSlim();
+        var orchestrator = new Orchestrator(
+            With("blocking", c =>
+            {
+                gate.Wait();
+                c.Data.WriteNullValue();
+            }),
+            options: new OrchestratorOptions { MaxConcurrentCalls = limit });
+        var (host, client) = InMemoryChannel.CreatePair();
+        var received = new BlockingCollection<string>();
+        client.MessageReceived += received.Add;
+        using var bridge = new MessageBridge(orchestrator, host);
+
+        for (var id = 1; id <= limit + 1; id++) client.Send("{\"id\":" + id + ",\"route\":\"blocking\"}");
+
+        Assert.True(received.TryTake(out var refused));
+        Assert.Equal("""{"id":201,"ok":false,"error":{"code":"busy","message":"Too many concurrent calls."}}""", refused);
+        gate.Set();
+        for (var i = 0; i < limit; i++)
+        {
+            Assert.True(received.TryTake(out var answer, TimeSpan.FromSeconds(10)));
+            Assert.EndsWith("\"ok\":true,\"data\":null}", answer);
+        }
+    }
+
+    [Fact]
+    public async Task Disposing_the_bridge_cancels_running_calls()
+    {
+        var started = new TaskCompletionSource();
+        var cancelled = new TaskCompletionSource();
+        var (host, client) = InMemoryChannel.CreatePair();
+        var bridge = new MessageBridge(new Orchestrator(With("a", async c =>
+        {
+            using var registration = c.CancellationToken.Register(cancelled.SetResult);
+            started.SetResult();
+            await cancelled.Task;
+        })), host);
+
+        client.Send("""{"id":1,"route":"a"}""");
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        bridge.Dispose();
+
+        await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Disposed_bridge_stops_answering()
     {
         var (host, client) = InMemoryChannel.CreatePair();
