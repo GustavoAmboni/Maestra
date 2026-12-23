@@ -13,6 +13,14 @@ export class FakeTransport implements Transport {
     return () => this.handlers.delete(handler);
   }
 
+  get requests(): { id: number; route: string; payload?: unknown }[] {
+    return this.sent.map((message) => JSON.parse(message) as { id: number; route: string });
+  }
+
+  respond(index: number, body: object): void {
+    this.deliver(JSON.stringify({ id: this.requests[index]!.id, ...body }));
+  }
+
   deliver(message: string): void {
     for (const handler of this.handlers) handler(message);
   }

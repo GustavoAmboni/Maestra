@@ -54,9 +54,10 @@ describe('maestro', () => {
     const host = installHost();
 
     const call = maestro.play('fetch/user/42');
-    host.push('{"id":1,"ok":true,"data":{"id":42}}');
+    const request = JSON.parse(host.sent[0]!) as { id: number; route: string };
+    host.push(JSON.stringify({ id: request.id, ok: true, data: { id: 42 } }));
 
-    expect(host.sent).toEqual(['{"id":1,"route":"fetch/user/42"}']);
+    expect(request.route).toBe('fetch/user/42');
     await expect(call).resolves.toEqual({ id: 42 });
   });
 });
