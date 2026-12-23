@@ -7,7 +7,8 @@ public class NoReflectionTests
     [Fact]
     public void Runtime_and_generated_code_avoid_reflection()
     {
-        var files = Directory.GetFiles(Path.Combine(RepoRoot.Path, "src", "Maestro"), "*.cs", SearchOption.AllDirectories)
+        var files = new[] { "Maestro", "Maestro.Photino" }
+            .SelectMany(project => Directory.GetFiles(Path.Combine(RepoRoot.Path, "src", project), "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
             .Concat(Directory.GetFiles(Path.Combine(RepoRoot.Path, "tests", "Maestro.Tests", "obj", "Generated"), "MaestroRoutes.g.cs", SearchOption.AllDirectories))
             .ToList();
