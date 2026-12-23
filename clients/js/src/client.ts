@@ -9,7 +9,7 @@ export interface MaestroClient {
 type Pending = { resolve: (value: unknown) => void; reject: (error: unknown) => void };
 
 export function createClient(transport: Transport): MaestroClient {
-  let nextId = 1;
+  let nextId = Math.floor(Math.random() * 2 ** 40);
   const pending = new Map<number, Pending>();
 
   transport.onMessage((message) => {
@@ -19,7 +19,7 @@ export function createClient(transport: Transport): MaestroClient {
     } catch {
       return;
     }
-    if (typeof response?.id !== 'number') return;
+    if (typeof response?.id !== 'number' || typeof response.ok !== 'boolean') return;
     const call = pending.get(response.id);
     if (call === undefined) return;
     pending.delete(response.id);

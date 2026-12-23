@@ -1,42 +1,50 @@
 import { connect } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { posix } from 'node:path';
 import { createClient, type MaestroClient } from './client.js';
 import { MaestroError } from './errors.js';
-import { encodeFrame, FrameDecoder } from './framing.js';
+import { defaultMaxFrameBytes, encodeFrame, FrameDecoder } from './framing.js';
 import type { Transport } from './transport.js';
 
 const scheme = 'ipc://';
 
-export function toPipePath(address: string, platform: NodeJS.Platform = process.platform): string {
+export function toPipePath(address: string, platform: string = process.platform): string {
   const name = address.startsWith(scheme) ? address.slice(scheme.length) : '';
   if (name.length === 0 || name.includes('/') || name.includes('\\')) {
     throw new Error(`Address '${address}' must look like ipc://<name>, with no slashes in the name.`);
   }
-  return platform === 'win32' ? `\\\\.\\pipe\\${name}` : join(tmpdir(), `CoreFxPipe_${name}`);
+  return platform === 'win32' ? `\\\\.\\pipe\\${name}` : posix.join(process.env['TMPDIR'] || '/tmp', `CoreFxPipe_${name}`);
 }
 
-export function connectIpc(address: string): Promise<MaestroClient & { close(): void }> {
+export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes): Promise<MaestroClient & { close(): void }> {
   const path = toPipePath(address);
   return new Promise((resolve, reject) => {
     const socket = connect(path);
-    const decoder = new FrameDecoder();
+    const decoder = new FrameDecoder(maxFrameBytes);
+    let reason = 'Connection closed.';
     const handlers = new Set<(message: string) => void>();
     const pending = new Set<(error: unknown) => void>();
     socket.once('error', reject);
     socket.on('data', (chunk: Buffer) => {
-      for (const message of decoder.push(chunk)) for (const handler of handlers) handler(message);
+      try {
+        for (const message of decoder.push(chunk)) for (const handler of handlers) handler(message);
+      } catch (error) {
+        socket.destroy(error as Error);
+      }
     });
     socket.on('close', () => {
-      for (const fail of pending) fail(new MaestroError('disconnected', 'Connection closed.'));
+      for (const fail of pending) fail(new MaestroError('disconnected', reason));
       pending.clear();
     });
     socket.once('connect', () => {
       socket.off('error', reject);
-      socket.on('error', () => undefined);
+      socket.on('error', (error) => {
+        reason = `Connection closed: ${error.message}`;
+      });
       const transport: Transport = {
         send: (message) => {
-          socket.write(encodeFrame(message));
+          const frame = encodeFrame(message);
+          if (frame.length - 4 > maxFrameBytes) throw new MaestroError('bad_request', 'Message too large.');
+          socket.write(frame);
         },
         onMessage(handler) {
           handlers.add(handler);
@@ -48,7 +56,7 @@ export function connectIpc(address: string): Promise<MaestroClient & { close(): 
         play<T = unknown>(route: string, payload?: unknown): Promise<T> {
           return new Promise<T>((done, fail) => {
             if (socket.destroyed) {
-              fail(new MaestroError('disconnected', 'Connection closed.'));
+              fail(new MaestroError('disconnected', reason));
               return;
             }
             pending.add(fail);
