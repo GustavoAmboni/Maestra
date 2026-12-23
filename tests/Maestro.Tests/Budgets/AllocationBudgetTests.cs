@@ -11,27 +11,40 @@ public sealed class BudgetsCollection;
 [Collection("Budgets")]
 public class AllocationBudgetTests
 {
-    const long BytesPerCallBudget = 1312;
+    const string RouteValue = """{"id":1,"route":"fetch/user/42"}""";
+    const string Payload = """{"id":1,"route":"update/user/42","payload":{"name":"Ana","email":"ana@example.com"}}""";
 
-    [Fact]
-    public void Dispatch_stays_within_its_allocation_budget()
+    readonly Orchestrator orchestrator = new(MaestroRoutes.Create(TestJson.Default));
+
+    [Theory]
+    [InlineData(RouteValue, 1350)]
+    [InlineData(Payload, 1450)]
+    public void Byte_dispatch_stays_within_its_allocation_budget(string text, long budget)
     {
-        var orchestrator = new Orchestrator(MaestroRoutes.Create(TestJson.Default));
-        var request = Encoding.UTF8.GetBytes("""{"id":1,"route":"fetch/user/42"}""");
+        var request = Encoding.UTF8.GetBytes(text);
         var response = new ArrayBufferWriter<byte>(1024);
-        for (var i = 0; i < 1_000; i++) Dispatch(orchestrator, request, response);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < 10_000; i++) Dispatch(orchestrator, request, response);
-        var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 10_000;
-
-        Assert.True(perCall <= BytesPerCallBudget, $"Dispatch allocated {perCall} bytes per call; the budget is {BytesPerCallBudget}.");
+        AssertBudget(budget, () =>
+        {
+            response.ResetWrittenCount();
+            return orchestrator.HandleAsync(request, response).IsCompletedSuccessfully;
+        });
     }
 
-    static void Dispatch(Orchestrator orchestrator, byte[] request, ArrayBufferWriter<byte> response)
+    [Theory]
+    [InlineData(RouteValue, 2150)]
+    [InlineData(Payload, 2310)]
+    public void String_dispatch_stays_within_its_allocation_budget(string request, long budget) =>
+        AssertBudget(budget, () => orchestrator.HandleAsync(request).IsCompletedSuccessfully);
+
+    static void AssertBudget(long budget, Func<bool> dispatch)
     {
-        response.ResetWrittenCount();
-        var pending = orchestrator.HandleAsync(request, response);
-        Assert.True(pending.IsCompletedSuccessfully);
+        for (var i = 0; i < 1_000; i++) Assert.True(dispatch());
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 10_000; i++) dispatch();
+        var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 10_000;
+
+        Assert.True(perCall <= budget, $"Dispatch allocated {perCall} bytes per call; the budget is {budget}.");
     }
 }

@@ -1,17 +1,35 @@
 import { createClient, type Transport } from '../dist/index.js';
 
-function echoTransport(): Transport {
+const collect = (globalThis as { gc?: () => void }).gc ?? (() => undefined);
+
+function heapMiB(): number {
+  collect();
+  return process.memoryUsage().heapUsed / (1024 * 1024);
+}
+
+function echoTransport(): Transport & { pause(): void; resume(): void } {
   const handlers = new Set<(message: string) => void>();
+  const held: number[] = [];
+  let paused = false;
+  const answer = (id: number): void => {
+    for (const handler of handlers) handler(`{"id":${id},"ok":true,"data":{"id":42}}`);
+  };
   return {
     send(message) {
       const { id } = JSON.parse(message) as { id: number };
-      queueMicrotask(() => {
-        for (const handler of handlers) handler(`{"id":${id},"ok":true,"data":{"id":42}}`);
-      });
+      if (paused) held.push(id);
+      else queueMicrotask(() => answer(id));
     },
     onMessage(handler) {
       handlers.add(handler);
       return () => handlers.delete(handler);
+    },
+    pause() {
+      paused = true;
+    },
+    resume() {
+      paused = false;
+      for (const id of held.splice(0)) answer(id);
     },
   };
 }
@@ -21,10 +39,19 @@ async function measure(name: string, rounds: number, run: () => Promise<unknown>
   const start = performance.now();
   for (let i = 0; i < rounds; i++) await run();
   const elapsed = performance.now() - start;
-  const heap = Math.round(process.memoryUsage().heapUsed / (1024 * 1024));
-  console.log(`${name}: ${((rounds / elapsed) * 1000).toFixed(0)} rounds/s, ${(elapsed / rounds).toFixed(4)} ms/round, heap ${heap} MiB`);
+  console.log(`${name}: ${((rounds / elapsed) * 1000).toFixed(0)} rounds/s, ${(elapsed / rounds).toFixed(4)} ms/round`);
 }
 
-const client = createClient(echoTransport());
+const transport = echoTransport();
+const client = createClient(transport);
+const playMany = (): Promise<unknown> => Promise.all(Array.from({ length: 10_000 }, () => client.play('fetch/user/42')));
+
 await measure('one call', 100_000, () => client.play('fetch/user/42'));
-await measure('10,000 pending calls', 20, () => Promise.all(Array.from({ length: 10_000 }, () => client.play('fetch/user/42'))));
+await measure('10,000 pending calls', 20, playMany);
+
+const before = heapMiB();
+transport.pause();
+const pending = playMany();
+console.log(`10,000 pending calls hold ${(heapMiB() - before).toFixed(1)} MiB`);
+transport.resume();
+await pending;
