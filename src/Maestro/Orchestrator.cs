@@ -2,15 +2,19 @@ using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Maestro;
 
 public sealed class Orchestrator
 {
+    const int EnvelopeBytes = 64;
+
     static readonly JsonWriterOptions EnvelopeOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     readonly IRouteTable routes;
     readonly IServiceProvider services;
+    readonly IServiceScopeFactory? scopes;
     readonly OrchestratorOptions options;
     int inFlight;
 
@@ -20,37 +24,67 @@ public sealed class Orchestrator
         this.routes = routes;
         this.services = services ?? EmptyServiceProvider.Instance;
         this.options = options ?? new OrchestratorOptions();
+        scopes = this.services.GetService(typeof(IServiceScopeFactory)) as IServiceScopeFactory;
     }
 
-    public async ValueTask HandleAsync(ReadOnlyMemory<byte> request, IBufferWriter<byte> response, CancellationToken cancellationToken = default)
+    public ValueTask HandleAsync(ReadOnlyMemory<byte> request, IBufferWriter<byte> response, CancellationToken cancellationToken = default)
     {
-        if (request.Length > options.MaxMessageBytes)
-        {
-            WriteError(response, null, MaestroErrorCodes.BadRequest, "Message too large.");
-            return;
-        }
-        if (!RequestReader.TryRead(request, out var id, out var route, out var payload, out var error))
-        {
-            WriteError(response, id, MaestroErrorCodes.BadRequest, error);
-            return;
-        }
-        if (!routes.TryMatch(route, out var handler, out var values))
-        {
-            WriteError(response, id, MaestroErrorCodes.NotFound, $"No cue matches route '{route}'.");
-            return;
-        }
-        if (Interlocked.Increment(ref inFlight) > options.MaxConcurrentCalls)
-        {
-            Interlocked.Decrement(ref inFlight);
-            WriteError(response, id, MaestroErrorCodes.Busy, "Too many concurrent calls.");
-            return;
-        }
+        if (TryEnter()) return RunAsync(request, response, cancellationToken);
+        WriteBusy(request, response);
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask<string> HandleAsync(string request, CancellationToken cancellationToken = default)
+    {
+        var response = new ArrayBufferWriter<byte>();
+        await HandleAsync(Encoding.UTF8.GetBytes(request), response, cancellationToken).ConfigureAwait(false);
+        return Encoding.UTF8.GetString(response.WrittenSpan);
+    }
+
+    internal bool TryEnter()
+    {
+        if (Interlocked.Increment(ref inFlight) <= options.MaxConcurrentCalls) return true;
+        Interlocked.Decrement(ref inFlight);
+        return false;
+    }
+
+    internal static void WriteBusy(ReadOnlyMemory<byte> request, IBufferWriter<byte> response)
+    {
+        RequestReader.TryRead(request, out var id, out _, out _, out _);
+        WriteError(response, id, MaestroErrorCodes.Busy, "Too many concurrent calls.");
+    }
+
+    internal async ValueTask RunAsync(ReadOnlyMemory<byte> request, IBufferWriter<byte> response, CancellationToken cancellationToken)
+    {
+        long? id = null;
         try
         {
+            var valid = RequestReader.TryRead(request, out id, out var route, out var payload, out var error);
+            if (request.Length > options.MaxMessageBytes)
+            {
+                WriteError(response, id, MaestroErrorCodes.BadRequest, "Message too large.");
+                return;
+            }
+            if (!valid)
+            {
+                WriteError(response, id, MaestroErrorCodes.BadRequest, error!);
+                return;
+            }
+            if (!routes.TryMatch(route!, out var handler, out var values))
+            {
+                WriteError(response, id, MaestroErrorCodes.NotFound, $"No cue matches route '{route}'.");
+                return;
+            }
             var data = new ArrayBufferWriter<byte>();
+            await using (var scope = scopes?.CreateAsyncScope())
             await using (var writer = new Utf8JsonWriter(data))
             {
-                await handler(new CueCall(values, payload, writer, services, cancellationToken)).ConfigureAwait(false);
+                await handler(new CueCall(values, payload, writer, scope?.ServiceProvider ?? services, cancellationToken)).ConfigureAwait(false);
+            }
+            if (data.WrittenCount > options.MaxMessageBytes - EnvelopeBytes)
+            {
+                WriteError(response, id, MaestroErrorCodes.Internal, "Response too large.");
+                return;
             }
             WriteSuccess(response, id, data.WrittenSpan);
         }
@@ -66,13 +100,6 @@ public sealed class Orchestrator
         {
             Interlocked.Decrement(ref inFlight);
         }
-    }
-
-    public async ValueTask<string> HandleAsync(string request, CancellationToken cancellationToken = default)
-    {
-        var response = new ArrayBufferWriter<byte>();
-        await HandleAsync(Encoding.UTF8.GetBytes(request), response, cancellationToken).ConfigureAwait(false);
-        return Encoding.UTF8.GetString(response.WrittenSpan);
     }
 
     static void WriteSuccess(IBufferWriter<byte> response, long? id, ReadOnlySpan<byte> data)
