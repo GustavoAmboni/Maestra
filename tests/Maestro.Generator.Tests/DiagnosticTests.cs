@@ -54,8 +54,14 @@ public class DiagnosticTests
     [InlineData("""[Maestro] public class A { [Cue("x")] internal User X() => null!; }""")]
     [InlineData("""[Maestro] public class A { [Cue("x")] public User X<T>() => null!; }""")]
     [InlineData("""[Maestro] public class A { [Cue("x/{id}")] public User X(ref int id) => null!; }""")]
-    public void Cue_methods_must_be_plain_public_instance_methods(string source) =>
-        Assert.Equal("A.X must be a public, non-static, non-generic method without ref, out or in parameters to use [Cue]", Single("MAESTRO005", source).GetMessage());
+    [InlineData("""[Maestro] public class A { [Cue("x")] public async void X() => await Task.Yield(); }""")]
+    [InlineData("""[Maestro] public class A { [Cue("x")] public IAsyncEnumerable<User> X() => null!; }""")]
+    public void Cue_methods_must_be_callable(string source) =>
+        Assert.Equal("A.X must be a public, non-static, non-generic method without ref, out or in parameters, and must not be async void or return IAsyncEnumerable<T>, to use [Cue]", Single("MAESTRO005", source).GetMessage());
+
+    [Fact]
+    public void Cue_on_a_property_accessor_is_rejected() =>
+        Single("MAESTRO005", """[Maestro] public class A { public User X { [Cue("x")] get => null!; } }""");
 
     [Fact]
     public void Cue_needs_a_section() =>

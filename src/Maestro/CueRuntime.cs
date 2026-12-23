@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
 namespace Maestro;
@@ -58,6 +59,18 @@ public static class CueRuntime
         services.GetService(typeof(T)) is T service
             ? service
             : throw new MaestroException(MaestroErrorCodes.Internal, $"No service registered for {typeof(T).Name}.");
+
+    public static JsonSerializerOptions JsonOptions(IJsonTypeInfoResolver json)
+    {
+        if (json is not JsonSerializerContext context)
+        {
+            return new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = json };
+        }
+        var options = new JsonSerializerOptions(context.Options) { TypeInfoResolver = json, PropertyNameCaseInsensitive = true };
+        options.PropertyNamingPolicy ??= JsonNamingPolicy.CamelCase;
+        options.NumberHandling |= JsonNumberHandling.AllowReadingFromString;
+        return options;
+    }
 
     public static JsonTypeInfo<T> TypeInfo<T>(IJsonTypeInfoResolver json, JsonSerializerOptions options) =>
         json.GetTypeInfo(typeof(T), options) as JsonTypeInfo<T>
