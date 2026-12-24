@@ -93,6 +93,7 @@ Good to know:
 - Encode text you put in a route, as you would in a URL: `` `fetch/file/${encodeURIComponent(name)}` ``.
 - Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
 - To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
+- Maestra uses your JSON context's settings. To reject payloads with missing or unknown names, add `[JsonSourceGenerationOptions(UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectRequiredConstructorParameters = true)]` to it.
 
 [`samples/Maestra.Sample`](samples/Maestra.Sample) shows how to serve built front-end files without a dev server.
 

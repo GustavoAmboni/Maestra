@@ -66,9 +66,8 @@ public static class CueRuntime
         {
             return new JsonSerializerOptions(JsonSerializerDefaults.Web) { TypeInfoResolver = json };
         }
-        var options = new JsonSerializerOptions(context.Options) { TypeInfoResolver = json, PropertyNameCaseInsensitive = true };
+        var options = new JsonSerializerOptions(context.Options) { TypeInfoResolver = json };
         options.PropertyNamingPolicy ??= JsonNamingPolicy.CamelCase;
-        options.NumberHandling |= JsonNumberHandling.AllowReadingFromString;
         return options;
     }
 
