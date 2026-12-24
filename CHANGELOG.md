@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - NuGet packages `Maestra` and `Maestra.Photino` (0.0.1-beta), with symbols, a README and source link, built locally with `dotnet pack`.
 - `OrchestratorOptions.ErrorCode` turns your exceptions into your own error codes.
 - Failed calls and unknown routes are logged when your services include logging.
+- Events: `MessageBridge.Emit(name, data)` in C# and `maestra.on(event, handler)` in `@maestra/client`.
 
 ### Changed
 

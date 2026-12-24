@@ -97,4 +97,17 @@ describe('connectIpc', () => {
 
     await expect(client.play('fetch/users')).rejects.toMatchObject({ code: 'disconnected' });
   });
+
+  it('passes events through', async () => {
+    const address = await listen((socket) => {
+      socket.on('data', () => socket.write(encodeFrame('{"event":"n","data":1}')));
+    });
+    const client = await connectIpc(address);
+    const event = new Promise((resolve) => client.on('n', resolve));
+
+    client.play('start').catch(() => undefined);
+
+    await expect(event).resolves.toBe(1);
+    client.close();
+  });
 });

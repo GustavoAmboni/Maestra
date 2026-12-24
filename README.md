@@ -99,6 +99,21 @@ Good to know:
 
 [`samples/Maestra.Sample`](samples/Maestra.Sample) shows how to serve built front-end files without a dev server.
 
+### Events
+
+The back-end can push events to the page through the `MessageBridge`:
+
+```csharp
+var bridge = new MessageBridge(orchestrator, channel, AppJson.Default);
+bridge.Emit("export.progress", new Progress(40));
+```
+
+```typescript
+const stop = maestra.on<{ percent: number }>('export.progress', ({ percent }) => show(percent));
+```
+
+Register the data's type in your JSON context, as you do for cues. `channel` is your `IMaestraChannel`. In a Photino window, use `new PhotinoChannel(window)` and this bridge instead of `UseMaestra`. Events don't travel over `ipc://` yet.
+
 ## AI-assisted development
 
 This project is developed with the assistance of AI tools (such as [Claude Code](https://claude.com/claude-code)).

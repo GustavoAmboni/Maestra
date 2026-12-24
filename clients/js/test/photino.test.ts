@@ -60,4 +60,21 @@ describe('maestra', () => {
     expect(request.route).toBe('fetch/user/42');
     await expect(call).resolves.toEqual({ id: 42 });
   });
+
+  it('cannot listen when there is no host', async () => {
+    const { maestra } = await import('../src/index.js');
+
+    expect(() => maestra.on('n', () => undefined)).toThrow('No Maestra host found.');
+  });
+
+  it('receives events from the host', async () => {
+    const host = installHost();
+    const { maestra } = await import('../src/index.js');
+    const handler = vi.fn();
+    maestra.on('n', handler);
+
+    host.push('{"event":"n","data":1}');
+
+    expect(handler).toHaveBeenCalledWith(1);
+  });
 });
