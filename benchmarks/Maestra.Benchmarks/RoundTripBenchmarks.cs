@@ -9,6 +9,7 @@ namespace Maestra.Benchmarks;
 public class RoundTripBenchmarks
 {
     const string UserRequest = """{"id":1,"route":"bench/user/42"}""";
+    const int CallsInFlight = 1000;
 
     readonly Orchestrator orchestrator = new(MaestraRoutes.Create(BenchJson.Default));
     InMemoryChannel client = null!;
@@ -17,6 +18,7 @@ public class RoundTripBenchmarks
     IpcListener listener = null!;
     NamedPipeClientStream pipe = null!;
     FrameReader reader = null!;
+    byte[] framesInFlight = null!;
 
     [GlobalSetup]
     public async Task Setup()
@@ -31,6 +33,10 @@ public class RoundTripBenchmarks
         pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync(5000);
         reader = new FrameReader(pipe, 16 * 1024 * 1024);
+
+        var frames = new MemoryStream();
+        for (var i = 0; i < CallsInFlight; i++) await FrameWriter.WriteAsync(frames, Requests.User);
+        framesInFlight = frames.ToArray();
     }
 
     [GlobalCleanup]
@@ -56,5 +62,15 @@ public class RoundTripBenchmarks
         await FrameWriter.WriteAsync(pipe, Requests.User);
         var frame = await reader.ReadAsync();
         return frame!.Value.Length;
+    }
+
+    [Benchmark(OperationsPerInvoke = CallsInFlight)]
+    public async Task<int> IpcInFlight()
+    {
+        var sending = pipe.WriteAsync(framesInFlight);
+        var bytes = 0;
+        for (var i = 0; i < CallsInFlight; i++) bytes += (await reader.ReadAsync())!.Value.Length;
+        await sending;
+        return bytes;
     }
 }

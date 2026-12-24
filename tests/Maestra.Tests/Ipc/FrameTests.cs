@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Channels;
 using Maestra.Ipc;
 
 namespace Maestra.Tests.Ipc;
@@ -12,12 +13,44 @@ public class FrameTests
         return output.ToArray();
     }
 
+    static ChannelReader<ReadOnlyMemory<byte>> Pending(params string[] messages)
+    {
+        var pending = Channel.CreateUnbounded<ReadOnlyMemory<byte>>();
+        foreach (var message in messages) pending.Writer.TryWrite(Encoding.UTF8.GetBytes(message));
+        return pending.Reader;
+    }
+
     static async Task<string?> ReadText(FrameReader reader) =>
         await reader.ReadAsync() is { } frame ? Encoding.UTF8.GetString(frame.Span) : null;
 
     [Fact]
     public void Writer_prefixes_a_little_endian_length() =>
         Assert.Equal(new byte[] { 2, 0, 0, 0, 0x68, 0x69 }, Frames("hi"));
+
+    [Fact]
+    public async Task Pending_payloads_go_out_in_one_write()
+    {
+        var stream = new WriteCountingStream();
+
+        Assert.Equal(3, await FrameWriter.WritePendingAsync(stream, Pending("one", "", "three")));
+
+        Assert.Equal(Frames("one", "", "three"), stream.ToArray());
+        Assert.Equal(1, stream.Writes);
+    }
+
+    [Fact]
+    public async Task A_full_batch_leaves_the_rest_pending()
+    {
+        var big = new string('x', 64 * 1024);
+        var stream = new WriteCountingStream();
+        var pending = Pending(big, "after");
+
+        Assert.Equal(1, await FrameWriter.WritePendingAsync(stream, pending));
+        Assert.Equal(Frames(big), stream.ToArray());
+
+        Assert.Equal(1, await FrameWriter.WritePendingAsync(stream, pending));
+        Assert.Equal(Frames(big, "after"), stream.ToArray());
+    }
 
     [Fact]
     public async Task Frames_survive_one_byte_reads()
@@ -74,5 +107,16 @@ public class FrameTests
         using var reader = new FrameReader(new ChunkedStream([1, 0], 1), 1024);
 
         await Assert.ThrowsAsync<EndOfStreamException>(() => reader.ReadAsync().AsTask());
+    }
+
+    sealed class WriteCountingStream : MemoryStream
+    {
+        public int Writes { get; private set; }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Writes++;
+            return base.WriteAsync(buffer, cancellationToken);
+        }
     }
 }
