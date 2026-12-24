@@ -18,7 +18,7 @@ Nobody pushes to these branches directly; every change goes through a pull reque
 
 1. Open an issue describing the bug or feature, or pick an existing one.
 2. Create a branch from the right base, named after the issue (see below).
-3. Make your change, with Conventional Commit messages and a changelog entry when needed.
+3. Make your change, with Conventional Commit messages and a changelog entry when needed. `dotnet test` needs the .NET 11 SDK and the .NET 10 runtime.
 4. Open a pull request whose description contains `Closes #<issue>`.
 5. The maintainer reviews it and merges it.
 

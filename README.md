@@ -25,7 +25,7 @@ Maestra closes that gap:
 
 ## Quick start
 
-Maestra isn't on NuGet or npm yet. You need the .NET 11 SDK and Node.js.
+Maestra isn't on NuGet or npm yet. Your app can target .NET 10 or .NET 11. Building this repository needs the .NET 11 SDK and Node.js; its tests also need the .NET 10 runtime.
 
 To use the beta packages from your own project, build them into a local feed and install from it:
 

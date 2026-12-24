@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OrchestratorOptions.ErrorCode` turns your exceptions into your own error codes.
 - Failed calls and unknown routes are logged when your services include logging.
 - Events: `MessageBridge.Emit(name, data)` in C# and `maestra.on(event, handler)` in `@maestra/client`.
+- .NET 10 support in `Maestra` and `Maestra.Photino`.
 
 ### Changed
 
