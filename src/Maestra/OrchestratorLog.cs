@@ -4,7 +4,7 @@ namespace Maestra;
 
 sealed class OrchestratorLog(ILogger logger)
 {
-    public void CueFailed(string route, string code, Exception exception) =>
+    public void CueFailed(string route, string code, Exception? exception) =>
         Write(code == MaestraErrorCodes.Internal ? LogLevel.Error : LogLevel.Warning, exception, "Cue '{Route}' failed with {Code}.", route, code);
 
     public void ResponseTooLarge(string route) =>

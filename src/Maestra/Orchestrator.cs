@@ -102,7 +102,10 @@ public sealed class Orchestrator
         {
             var code = CodeFor(e);
             WriteError(response, id, code, e.Message);
-            if (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested) log.CueFailed(route!, code, e);
+            if (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                log.CueFailed(route!, code, e is MaestraException { QuotesPayload: true } ? null : e);
+            }
         }
         finally
         {

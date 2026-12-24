@@ -50,7 +50,7 @@ public static class CueRuntime
         }
         catch (JsonException e)
         {
-            throw new MaestraException(MaestraErrorCodes.BadRequest, $"Invalid payload for '{name}': {e.Message}");
+            throw new MaestraException(MaestraErrorCodes.BadRequest, $"Invalid payload for '{name}': {e.Message}") { QuotesPayload = true };
         }
         return value is null && !allowNull ? throw MissingPayload(name) : value;
     }

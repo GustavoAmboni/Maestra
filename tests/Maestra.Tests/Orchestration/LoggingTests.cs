@@ -1,3 +1,4 @@
+using Maestra.Tests.Generated;
 using Maestra.Tests.Sections;
 using Microsoft.Extensions.Logging;
 using static Maestra.Tests.Orchestration.FakeRouteTable;
@@ -52,6 +53,16 @@ public class LoggingTests
                 (LogLevel.Warning, "Rejected a request: Message too large.", null),
             ],
             log.Entries);
+    }
+
+    [Fact]
+    public async Task Rejected_payloads_are_logged_without_their_contents()
+    {
+        var size = CueRuntime.TypeInfo<Size>(StrictJson.Default, CueRuntime.JsonOptions(StrictJson.Default));
+        var table = With("a", c => { CueRuntime.ReadPayload(c.Payload, size, "size", allowNull: false); });
+        var response = await Host(table).HandleAsync("""{"id":1,"route":"a","payload":{"width":1,"secret":2}}""");
+        Assert.Contains("secret", response);
+        Assert.Equal((LogLevel.Warning, "Cue 'a' failed with bad_request.", null), Assert.Single(log.Entries));
     }
 
     [Fact]
