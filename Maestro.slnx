@@ -1,5 +1,0 @@
-<Solution>
-  <Folder Name="/tests/">
-    <Project Path="tests/Maestro.Policy.Tests/Maestro.Policy.Tests.csproj" />
-  </Folder>
-</Solution>

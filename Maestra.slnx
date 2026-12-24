@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Maestra.Benchmarks/Maestra.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Maestra.Sample/Maestra.Sample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Maestra.Generator/Maestra.Generator.csproj" />
+    <Project Path="src/Maestra.Photino/Maestra.Photino.csproj" />
+    <Project Path="src/Maestra/Maestra.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Maestra.Generator.Tests/Maestra.Generator.Tests.csproj" />
+    <Project Path="tests/Maestra.Photino.Tests/Maestra.Photino.Tests.csproj" />
+    <Project Path="tests/Maestra.Policy.Tests/Maestra.Policy.Tests.csproj" />
+    <Project Path="tests/Maestra.Tests/Maestra.Tests.csproj" />
+  </Folder>
+</Solution>

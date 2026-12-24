@@ -1,6 +1,6 @@
-# Contributing to Maestro
+# Contributing to Maestra
 
-Thanks for your interest in Maestro! Anyone can open issues and pull requests. The maintainer reviews and merges every pull request.
+Thanks for your interest in Maestra! Anyone can open issues and pull requests. The maintainer reviews and merges every pull request.
 
 The rules below are checked automatically on every pull request. If the **PR policy** check fails, its message tells you what to fix.
 
@@ -12,7 +12,7 @@ The rules below are checked automatically on every pull request. If the **PR pol
 | `release` | betas (release candidates) | `develop` (promotion), `spicyfix/*`, `main` (back-merge) |
 | `main`    | stable releases (LTS)     | `release` (promotion), `hotfix/*` |
 
-Nobody pushes to these branches directly; every change goes through a pull request. `develop` is the default branch, so it's where most pull requests go.
+Nobody pushes to these branches directly; every change goes through a pull request. Most pull requests go to `develop`. `main` is the repository's default branch, so pick `develop` as the base when you open one.
 
 ## Workflow
 
@@ -44,11 +44,13 @@ Use lowercase letters, digits and single hyphens. The number is the GitHub issue
 
 Every pull request from a work, `spicyfix` or `hotfix` branch must link the issue from its branch name. Put `Closes #42`, `Fixes #42` or `Resolves #42` in the description.
 
+Merge commits use the pull request's title and description, so every merge commit carries the issue it fixes. The issue closes when that commit reaches `main`, so an issue stays open while its fix is only in an alpha or a beta.
+
 Promotion and back-merge pull requests, from one main branch into another, don't need an issue.
 
 ## Commit messages
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) in commit messages and pull request titles. The PR title becomes the merge commit's title. For example:
 
 ```
 feat: add IPC bridge for window events

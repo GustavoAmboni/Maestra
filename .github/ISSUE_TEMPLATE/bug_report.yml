@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Maestro doesn't work as expected.
+description: Something in Maestra doesn't work as expected.
 labels: [bug]
 body:
   - type: textarea
@@ -34,7 +34,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Maestro version
+      label: Maestra version
       placeholder: v1.2.0
     validations:
       required: true

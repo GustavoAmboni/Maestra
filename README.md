@@ -1,18 +1,18 @@
-# Maestro
+# Maestra
 
-**Maestro is a framework for building multi-platform applications using the familiar and trusted .NET as the back-end.**
+**Maestra is a framework for building multi-platform applications using the familiar and trusted .NET as the back-end.**
 
-Write your front-end with the web frameworks you already know — Svelte, React, Vue, Next.js — and let .NET power everything behind it. Maestro provides the bridge between the two, so your front-end can talk directly to your C# back-end code.
+Write your front-end with the web frameworks you already know — Svelte, React, Vue, Next.js — and let .NET power everything behind it. Maestra provides the bridge between the two, so your front-end can talk directly to your C# back-end code.
 
-Inspired by [Tauri](https://tauri.app/), Maestro brings the same idea to the .NET ecosystem.
+Inspired by [Tauri](https://tauri.app/), Maestra brings the same idea to the .NET ecosystem.
 
-## Why Maestro?
+## Why Maestra?
 
 There is a huge gap in the .NET world: **a multi-platform desktop app with no sacrifices.**
 
 The official answer, [.NET MAUI](https://learn.microsoft.com/dotnet/maui/what-is-maui), does not compile for Linux (see the [supported platforms](https://learn.microsoft.com/dotnet/maui/supported-platforms)). Developers who want to reach Windows, macOS *and* Linux with .NET are forced to give something up.
 
-Maestro closes that gap:
+Maestra closes that gap:
 
 - **Any web front-end** — Svelte, React, Vue, Next.js, or whatever you prefer.
 - **.NET back-end** — your business logic stays in C#.
@@ -21,7 +21,69 @@ Maestro closes that gap:
 
 ## Status
 
-🚧 Early stage — the repository has just been started. Nothing is usable yet.
+🚧 Early stage — the bridge works end to end; APIs may still change.
+
+## Quick start
+
+Maestra isn't on NuGet or npm yet. To try it, clone the repository and run the sample. You need the .NET 11 SDK and Node.js:
+
+```bash
+npm ci --prefix clients/js
+npm run build --prefix clients/js
+dotnet run --project samples/Maestra.Sample
+```
+
+Back-end (C#), with the front-end served by its own dev server:
+
+```csharp
+using System.Text.Json.Serialization;
+using Maestra;
+using Maestra.Generated;
+using Maestra.Photino;
+using Photino.NET;
+
+namespace MyApp;
+
+public record User(int Id, string Name, string Email);
+
+[Maestra]
+public class UsersSection
+{
+    [Cue("fetch/user/{id}")]
+    public User GetById(int id) => new(id, $"User {id}", $"user{id}@example.com");
+}
+
+[JsonSerializable(typeof(User))]
+public partial class AppJson : JsonSerializerContext;
+
+static class Program
+{
+    [STAThread]
+    static void Main() =>
+        new PhotinoWindow()
+            .UseMaestra(new Orchestrator(MaestraRoutes.Create(AppJson.Default)))
+            .Load(new Uri("http://localhost:5173"))
+            .WaitForClose();
+}
+```
+
+Front-end (any framework):
+
+```typescript
+import { maestra } from '@maestra/client';
+
+type User = { id: number; name: string; email: string };
+
+const user = await maestra.play<User>('fetch/user/42');
+```
+
+Good to know:
+
+- Encode text you put in a route, as you would in a URL: `` `fetch/file/${encodeURIComponent(name)}` ``.
+- Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
+- To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
+
+[`samples/Maestra.Sample`](samples/Maestra.Sample) shows how to serve built front-end files without a dev server.
 
 ## AI-assisted development
 
