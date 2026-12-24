@@ -27,4 +27,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - ipc:// answers many calls in flight on one connection over 10 times faster.
-- **Breaking:** payloads follow your JSON context's settings. Names in the wrong case and numbers sent as strings are no longer accepted unless you add `[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]`.
+- **Breaking:** payloads follow your JSON context's settings. Numbers sent as strings are rejected. Names in the wrong case no longer match, which leaves the value null **without an error** unless your context uses the strict settings in the README. To keep the old behaviour, add `[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]`.
