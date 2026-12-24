@@ -4,4 +4,26 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <PropertyGroup>
+    <Version>0.0.1-beta</Version>
+    <Authors>Gustavo Amboni</Authors>
+    <PackageProjectUrl>https://github.com/GustavoAmboni/Maestra</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/GustavoAmboni/Maestra.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>maestra;ipc;photino;desktop;bridge;source-generator</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
 </Project>
