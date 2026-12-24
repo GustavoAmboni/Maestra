@@ -12,7 +12,7 @@ public sealed class Orchestrator
 {
     const int EnvelopeBytes = 64;
 
-    static readonly JsonWriterOptions EnvelopeOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonWriterOptions EnvelopeOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     readonly IRouteTable routes;
     readonly IServiceProvider services;
