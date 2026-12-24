@@ -25,7 +25,18 @@ Maestra closes that gap:
 
 ## Quick start
 
-Maestra isn't on NuGet or npm yet. To try it, clone the repository and run the sample. You need the .NET 11 SDK and Node.js:
+Maestra isn't on NuGet or npm yet. You need the .NET 11 SDK and Node.js.
+
+To use the beta packages from your own project, build them into a local feed and install from it:
+
+```bash
+dotnet pack Maestra.slnx -c Release -o artifacts
+dotnet add package Maestra.Photino --version 0.0.1-beta --source ./artifacts
+```
+
+`Maestra.Photino` brings `Maestra` and its compile-time route generator with it. Use `--source <path-to-artifacts>` if your project lives elsewhere.
+
+To try the sample, clone the repository and run it:
 
 ```bash
 npm ci --prefix clients/js

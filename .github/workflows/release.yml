@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - name: Tag must match the version in Directory.Build.props
+        run: test "v$(dotnet msbuild src/Maestra/Maestra.csproj -getProperty:Version)" = "$GITHUB_REF_NAME"
+      - run: dotnet test
+      - run: dotnet pack Maestra.slnx -c Release -o artifacts
+      - name: Push to nuget.org
+        if: env.NUGET_API_KEY != ''
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Create the GitHub release
+        run: |
+          flags=--generate-notes
+          [[ "$GITHUB_REF_NAME" == *-* ]] && flags="$flags --prerelease"
+          gh release create "$GITHUB_REF_NAME" artifacts/* $flags
