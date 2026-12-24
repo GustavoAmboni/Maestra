@@ -14,5 +14,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Compile-time routing for [Maestro] sections and [Cue] methods, with build errors for invalid routes.
 - Orchestrator that routes front-end calls to C# cues, with concurrency and message-size limits.
 - ipc:// transport over named pipes (Unix domain sockets on Linux and macOS) for hosts without a native web channel.
-- @maestro/client: maestro.play(route, payload) over Photino or ipc://.
 - Maestro.Photino: run a Maestro app in a cross-platform Photino window.
+- @maestro/client: maestro.play(route, payload) over Photino or ipc://.
