@@ -193,6 +193,53 @@ public class IpcListenerTests
     }
 
     [Fact]
+    public async Task Connection_is_not_read_while_responses_are_not_read()
+    {
+        var name = NewName();
+        var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
+        await using var listener = IpcListener.Start(
+            "ipc://" + name,
+            (_, response, _) =>
+            {
+                if (Interlocked.Increment(ref started) == 2) limitReached.SetResult();
+                response.Write(new byte[1024 * 1024]);
+                return ValueTask.CompletedTask;
+            },
+            new IpcOptions { MaxPendingCalls = 2 });
+        await using var client = await Connect(name);
+        using var reader = new FrameReader(client, 1024 * 1024);
+
+        var sends = SendAll(client, 5);
+        await limitReached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.Delay(300);
+        Assert.Equal(2, Volatile.Read(ref started));
+
+        for (var i = 0; i < 5; i++) Assert.Equal(1024 * 1024, (await Receive(reader))!.Length);
+        await sends;
+    }
+
+    [Fact]
+    public async Task Calls_in_flight_together_each_get_their_whole_response()
+    {
+        var name = NewName();
+        await using var listener = IpcListener.Start("ipc://" + name, Echo);
+        await using var client = await Connect(name);
+        using var reader = new FrameReader(client, 1024 * 1024);
+        var requests = Enumerable.Range(0, 2000).Select(i => i + ":" + new string('x', i % 200 == 0 ? 100_000 : i % 50)).ToList();
+
+        var sends = Task.Run(async () =>
+        {
+            foreach (var request in requests) await Send(client, request);
+        });
+        var responses = new List<string?>();
+        for (var i = 0; i < requests.Count; i++) responses.Add(await Receive(reader));
+        await sends;
+
+        Assert.Equal(requests.Order(StringComparer.Ordinal), responses.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task Dispose_closes_connections_and_stops_listening()
     {
         var name = NewName();

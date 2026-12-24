@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO.Pipes;
+using System.Threading.Channels;
 
 namespace Maestra.Ipc;
 
@@ -74,7 +75,8 @@ public sealed class IpcListener : IAsyncDisposable
     async Task ServeAsync(NamedPipeServerStream server)
     {
         var slots = new SemaphoreSlim(options.MaxPendingCalls);
-        var writing = new SemaphoreSlim(1);
+        var responses = Channel.CreateUnbounded<ReadOnlyMemory<byte>>(new UnboundedChannelOptions { SingleReader = true, AllowSynchronousContinuations = true });
+        _ = WriteResponsesAsync(server, responses.Reader, slots);
         try
         {
             using var reader = new FrameReader(server, options.MaxFrameBytes);
@@ -82,7 +84,7 @@ public sealed class IpcListener : IAsyncDisposable
             while (await reader.ReadAsync(stopping.Token).ConfigureAwait(false) is { } frame)
             {
                 var request = frame.ToArray();
-                _ = Task.Run(() => RespondAsync(server, request, slots, writing));
+                _ = Task.Run(() => RespondAsync(server, request, slots, responses.Writer));
                 await slots.WaitAsync(stopping.Token).ConfigureAwait(false);
             }
         }
@@ -91,34 +93,43 @@ public sealed class IpcListener : IAsyncDisposable
         }
         finally
         {
+            responses.Writer.Complete();
             connections.TryRemove(server, out _);
             await server.DisposeAsync().ConfigureAwait(false);
         }
     }
 
-    async Task RespondAsync(NamedPipeServerStream server, byte[] request, SemaphoreSlim slots, SemaphoreSlim writing)
+    async Task RespondAsync(NamedPipeServerStream server, byte[] request, SemaphoreSlim slots, ChannelWriter<ReadOnlyMemory<byte>> responses)
     {
         try
         {
             var response = new ArrayBufferWriter<byte>();
             await handler(request, response, stopping.Token).ConfigureAwait(false);
-            await writing.WaitAsync(stopping.Token).ConfigureAwait(false);
-            try
-            {
-                await FrameWriter.WriteAsync(server, response.WrittenMemory).ConfigureAwait(false);
-            }
-            finally
-            {
-                writing.Release();
-            }
+            responses.TryWrite(response.WrittenMemory);
         }
         catch (Exception e)
         {
             await server.DisposeAsync().ConfigureAwait(false);
+            slots.Release();
             if (!IsDisconnect(e)) throw;
+        }
+    }
+
+    async Task WriteResponsesAsync(NamedPipeServerStream server, ChannelReader<ReadOnlyMemory<byte>> responses, SemaphoreSlim slots)
+    {
+        try
+        {
+            while (await responses.WaitToReadAsync(stopping.Token).ConfigureAwait(false))
+            {
+                slots.Release(await FrameWriter.WritePendingAsync(server, responses).ConfigureAwait(false));
+            }
+        }
+        catch (Exception e) when (IsDisconnect(e))
+        {
         }
         finally
         {
+            await server.DisposeAsync().ConfigureAwait(false);
             slots.Release();
         }
     }
