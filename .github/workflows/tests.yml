@@ -1,0 +1,35 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [develop, release, main]
+  push:
+    branches: [develop, release, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: node --test .github/scripts/pr-policy.test.js
+      - run: dotnet test
+      - if: hashFiles('clients/js/package.json') != ''
+        working-directory: clients/js
+        run: npm ci && npm run build && npm test
