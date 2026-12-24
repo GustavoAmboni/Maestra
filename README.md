@@ -28,11 +28,11 @@ Maestra closes that gap:
 Maestra isn't on NuGet or npm yet. Each [release](https://github.com/GustavoAmboni/Maestra/releases) has the packages:
 
 ```bash
-gh release download v0.0.2-beta -R GustavoAmboni/Maestra -p "*.nupkg" -D ./packages
+gh release download v0.0.3-beta -R GustavoAmboni/Maestra -p "*.nupkg" -D ./packages
 dotnet new nugetconfig
 dotnet nuget add source ./packages --name maestra --configfile nuget.config
-dotnet add package Maestra.Photino --version 0.0.2-beta
-npm install https://github.com/GustavoAmboni/Maestra/releases/download/v0.0.2-beta/maestra-client-0.0.2-beta.tgz
+dotnet add package Maestra.Photino --version 0.0.3-beta
+npm install https://github.com/GustavoAmboni/Maestra/releases/download/v0.0.3-beta/maestra-client-0.0.3-beta.tgz
 ```
 
 `Maestra.Photino` brings `Maestra` and its compile-time route generator with it. Your app can target .NET 10 or .NET 11.
@@ -95,8 +95,9 @@ Good to know:
 
 - Encode text you put in a route, as you would in a URL: `` `fetch/file/${encodeURIComponent(name)}` ``.
 - Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
+- Calls sent without waiting can run in any order. When order matters, `await` each `maestra.play` before the next. For input such as dragging or drawing, call `Orchestrator.HandleAsync` from your own message handler, one message at a time: cues start in the order you call it.
 - To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
-- Register logging in that same `IServiceProvider` and Maestra logs failed calls. Payloads are never logged. Routes are, with the values in them, and so are the exceptions your cues throw.
+- Register logging in that same `IServiceProvider` and Maestra logs failed calls and calls that take 250 ms or more. A failure that keeps repeating is logged once a second, with how many repeats were left out. Payloads are never logged. Routes are, with the values in them, and so are the exceptions your cues throw.
 - Maestra uses your JSON context's settings. To reject payloads with missing or unknown names, add `[JsonSourceGenerationOptions(UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectRequiredConstructorParameters = true)]` to it.
 - To send your own error codes, throw `MaestraException`, or map exceptions in one place: `new OrchestratorOptions { ErrorCode = e => e is FileNotFoundException ? "file_missing" : null }`. The front-end reads it as `error.code`.
 
