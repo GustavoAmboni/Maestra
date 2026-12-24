@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Maestra.Photino: run a Maestra app in a cross-platform Photino window.
 - @maestra/client: maestra.play(route, payload) over Photino or ipc://.
 - Benchmarks for dispatch, transports and concurrency stress, with an allocation budget checked in tests.
+- NuGet packages `Maestra` and `Maestra.Photino` (0.0.1-beta), with symbols, a README and source link, built locally with `dotnet pack`.
 
 ### Changed
 
