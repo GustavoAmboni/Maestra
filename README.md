@@ -29,7 +29,9 @@ Maestra isn't on NuGet or npm yet. Each [release](https://github.com/GustavoAmbo
 
 ```bash
 gh release download v0.0.2-beta -R GustavoAmboni/Maestra -p "*.nupkg" -D ./packages
-dotnet add package Maestra.Photino --version 0.0.2-beta --source ./packages
+dotnet new nugetconfig
+dotnet nuget add source ./packages --name maestra --configfile nuget.config
+dotnet add package Maestra.Photino --version 0.0.2-beta
 npm install https://github.com/GustavoAmboni/Maestra/releases/download/v0.0.2-beta/maestra-client-0.0.2-beta.tgz
 ```
 
