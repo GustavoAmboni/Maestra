@@ -19,10 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Benchmarks for dispatch, transports and concurrency stress, with an allocation budget checked in tests.
 - NuGet packages `Maestra` and `Maestra.Photino` (0.0.1-beta), with symbols, a README and source link, built locally with `dotnet pack`.
 - `OrchestratorOptions.ErrorCode` turns your exceptions into your own error codes.
-- Failed calls and unknown routes are logged when your services include logging.
+- Failed calls, unknown routes and calls that take 250 ms or more are logged when your services include logging. A failure that keeps repeating is logged once a second.
 - Events: `MessageBridge.Emit(name, data)` in C# and `maestra.on(event, handler)` in `@maestra/client`.
 - .NET 10 support in `Maestra` and `Maestra.Photino`.
-- `@maestra/client` is attached to each GitHub release.
+- `@maestra/client` is attached to each GitHub release, with its licence file.
 
 ### Changed
 
