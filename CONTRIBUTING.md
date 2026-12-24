@@ -1,6 +1,6 @@
-# Contributing to Maestro
+# Contributing to Maestra
 
-Thanks for your interest in Maestro! Anyone can open issues and pull requests. The maintainer reviews and merges every pull request.
+Thanks for your interest in Maestra! Anyone can open issues and pull requests. The maintainer reviews and merges every pull request.
 
 The rules below are checked automatically on every pull request. If the **PR policy** check fails, its message tells you what to fix.
 

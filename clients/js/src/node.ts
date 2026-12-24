@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 import { posix } from 'node:path';
-import { createClient, type MaestroClient } from './client.js';
-import { MaestroError } from './errors.js';
+import { createClient, type MaestraClient } from './client.js';
+import { MaestraError } from './errors.js';
 import { defaultMaxFrameBytes, encodeFrame, FrameDecoder } from './framing.js';
 import type { Transport } from './transport.js';
 
@@ -15,7 +15,7 @@ export function toPipePath(address: string, platform: string = process.platform)
   return platform === 'win32' ? `\\\\.\\pipe\\${name}` : posix.join(process.env['TMPDIR'] || '/tmp', `CoreFxPipe_${name}`);
 }
 
-export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes): Promise<MaestroClient & { close(): void }> {
+export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes): Promise<MaestraClient & { close(): void }> {
   const path = toPipePath(address);
   return new Promise((resolve, reject) => {
     const socket = connect(path);
@@ -32,7 +32,7 @@ export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes
       }
     });
     socket.on('close', () => {
-      for (const fail of pending) fail(new MaestroError('disconnected', reason));
+      for (const fail of pending) fail(new MaestraError('disconnected', reason));
       pending.clear();
     });
     socket.once('connect', () => {
@@ -43,7 +43,7 @@ export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes
       const transport: Transport = {
         send: (message) => {
           const frame = encodeFrame(message);
-          if (frame.length - 4 > maxFrameBytes) throw new MaestroError('bad_request', 'Message too large.');
+          if (frame.length - 4 > maxFrameBytes) throw new MaestraError('bad_request', 'Message too large.');
           socket.write(frame);
         },
         onMessage(handler) {
@@ -56,7 +56,7 @@ export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes
         play<T = unknown>(route: string, payload?: unknown): Promise<T> {
           return new Promise<T>((done, fail) => {
             if (socket.destroyed) {
-              fail(new MaestroError('disconnected', reason));
+              fail(new MaestraError('disconnected', reason));
               return;
             }
             pending.add(fail);

@@ -42,18 +42,18 @@ describe('photinoTransport', () => {
   });
 });
 
-describe('maestro', () => {
+describe('maestra', () => {
   it('rejects with no_transport when there is no host', async () => {
-    const { maestro } = await import('../src/index.js');
+    const { maestra } = await import('../src/index.js');
 
-    await expect(maestro.play('fetch/users')).rejects.toMatchObject({ code: 'no_transport', message: 'No Maestro host found.' });
+    await expect(maestra.play('fetch/users')).rejects.toMatchObject({ code: 'no_transport', message: 'No Maestra host found.' });
   });
 
   it('finds a host installed after import', async () => {
-    const { maestro } = await import('../src/index.js');
+    const { maestra } = await import('../src/index.js');
     const host = installHost();
 
-    const call = maestro.play('fetch/user/42');
+    const call = maestra.play('fetch/user/42');
     const request = JSON.parse(host.sent[0]!) as { id: number; route: string };
     host.push(JSON.stringify({ id: request.id, ok: true, data: { id: 42 } }));
 

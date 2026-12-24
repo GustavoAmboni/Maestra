@@ -1,14 +1,14 @@
-import { MaestroError } from './errors.js';
+import { MaestraError } from './errors.js';
 import type { Transport } from './transport.js';
 import type { WireRequest, WireResponse } from './wire.js';
 
-export interface MaestroClient {
+export interface MaestraClient {
   play<T = unknown>(route: string, payload?: unknown): Promise<T>;
 }
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: unknown) => void };
 
-export function createClient(transport: Transport): MaestroClient {
+export function createClient(transport: Transport): MaestraClient {
   let nextId = Math.floor(Math.random() * 2 ** 40);
   const pending = new Map<number, Pending>();
 
@@ -24,7 +24,7 @@ export function createClient(transport: Transport): MaestroClient {
     if (call === undefined) return;
     pending.delete(response.id);
     if (response.ok) call.resolve(response.data);
-    else call.reject(new MaestroError(response.error.code, response.error.message));
+    else call.reject(new MaestraError(response.error.code, response.error.message));
   });
 
   return {
