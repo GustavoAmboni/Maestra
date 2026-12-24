@@ -21,7 +21,69 @@ Maestro closes that gap:
 
 ## Status
 
-🚧 Early stage — the repository has just been started. Nothing is usable yet.
+🚧 Early stage — the bridge works end to end; APIs may still change.
+
+## Quick start
+
+Maestro isn't on NuGet or npm yet. To try it, clone the repository and run the sample. You need the .NET 11 SDK and Node.js:
+
+```bash
+npm ci --prefix clients/js
+npm run build --prefix clients/js
+dotnet run --project samples/Maestro.Sample
+```
+
+Back-end (C#), with the front-end served by its own dev server:
+
+```csharp
+using System.Text.Json.Serialization;
+using Maestro;
+using Maestro.Generated;
+using Maestro.Photino;
+using Photino.NET;
+
+namespace MyApp;
+
+public record User(int Id, string Name, string Email);
+
+[Maestro]
+public class UsersSection
+{
+    [Cue("fetch/user/{id}")]
+    public User GetById(int id) => new(id, $"User {id}", $"user{id}@example.com");
+}
+
+[JsonSerializable(typeof(User))]
+public partial class AppJson : JsonSerializerContext;
+
+static class Program
+{
+    [STAThread]
+    static void Main() =>
+        new PhotinoWindow()
+            .UseMaestro(new Orchestrator(MaestroRoutes.Create(AppJson.Default)))
+            .Load(new Uri("http://localhost:5173"))
+            .WaitForClose();
+}
+```
+
+Front-end (any framework):
+
+```typescript
+import { maestro } from '@maestro/client';
+
+type User = { id: number; name: string; email: string };
+
+const user = await maestro.play<User>('fetch/user/42');
+```
+
+Good to know:
+
+- Encode text you put in a route, as you would in a URL: `` `fetch/file/${encodeURIComponent(name)}` ``.
+- Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
+- To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
+
+[`samples/Maestro.Sample`](samples/Maestro.Sample) shows how to serve built front-end files without a dev server.
 
 ## AI-assisted development
 
