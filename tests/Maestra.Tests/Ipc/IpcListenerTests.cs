@@ -168,12 +168,13 @@ public class IpcListenerTests
     {
         var name = NewName();
         var gate = new TaskCompletionSource();
+        var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var started = 0;
         await using var listener = IpcListener.Start(
             "ipc://" + name,
             async (request, response, cancellationToken) =>
             {
-                Interlocked.Increment(ref started);
+                if (Interlocked.Increment(ref started) == 2) limitReached.SetResult();
                 await gate.Task.WaitAsync(cancellationToken);
                 response.Write(request.Span);
             },
@@ -182,6 +183,7 @@ public class IpcListenerTests
         using var reader = new FrameReader(client, 1024);
 
         var sends = SendAll(client, 5);
+        await limitReached.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await Task.Delay(300);
         Assert.Equal(2, Volatile.Read(ref started));
 
