@@ -25,16 +25,17 @@ Maestra closes that gap:
 
 ## Quick start
 
-Maestra isn't on NuGet or npm yet. Your app can target .NET 10 or .NET 11. Building this repository needs the .NET 11 SDK and Node.js; its tests also need the .NET 10 runtime.
-
-To use the beta packages from your own project, build them into a local feed and install from it:
+Maestra isn't on NuGet or npm yet. Each [release](https://github.com/GustavoAmboni/Maestra/releases) has the packages:
 
 ```bash
-dotnet pack Maestra.slnx -c Release -o artifacts
-dotnet add package Maestra.Photino --version 0.0.1-beta --source ./artifacts
+gh release download v0.0.2-beta -R GustavoAmboni/Maestra -p "*.nupkg" -D ./packages
+dotnet add package Maestra.Photino --version 0.0.2-beta --source ./packages
+npm install https://github.com/GustavoAmboni/Maestra/releases/download/v0.0.2-beta/maestra-client-0.0.2-beta.tgz
 ```
 
-`Maestra.Photino` brings `Maestra` and its compile-time route generator with it. Use `--source <path-to-artifacts>` if your project lives elsewhere.
+`Maestra.Photino` brings `Maestra` and its compile-time route generator with it. Your app can target .NET 10 or .NET 11.
+
+Building this repository needs the .NET 11 SDK and Node.js; its tests also need the .NET 10 runtime.
 
 To try the sample, clone the repository and run it:
 

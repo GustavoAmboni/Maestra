@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <Version>0.0.1-beta</Version>
+    <Version>0.0.2-beta</Version>
     <Authors>Gustavo Amboni</Authors>
     <PackageProjectUrl>https://github.com/GustavoAmboni/Maestra</PackageProjectUrl>
     <RepositoryUrl>https://github.com/GustavoAmboni/Maestra.git</RepositoryUrl>
