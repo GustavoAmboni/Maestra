@@ -29,7 +29,7 @@ public sealed class Orchestrator
         this.options = options ?? new OrchestratorOptions();
         scopes = this.services.GetService(typeof(IServiceScopeFactory)) as IServiceScopeFactory;
         var loggers = this.services.GetService(typeof(ILoggerFactory)) as ILoggerFactory;
-        log = new OrchestratorLog(loggers is null ? NullLogger.Instance : loggers.CreateLogger<Orchestrator>());
+        log = new OrchestratorLog(loggers is null ? NullLogger.Instance : loggers.CreateLogger<Orchestrator>(), this.options.Time);
     }
 
     public ValueTask HandleAsync(ReadOnlyMemory<byte> request, IBufferWriter<byte> response, CancellationToken cancellationToken = default)
@@ -63,6 +63,7 @@ public sealed class Orchestrator
     {
         long? id = null;
         string? route = null;
+        long? started = null;
         try
         {
             var valid = RequestReader.TryRead(request, out id, out route, out var payload, out var error);
@@ -84,6 +85,7 @@ public sealed class Orchestrator
                 log.RouteNotFound(route!);
                 return;
             }
+            started = log.Now;
             var data = new ArrayBufferWriter<byte>();
             await using (var scope = scopes?.CreateAsyncScope())
             await using (var writer = new Utf8JsonWriter(data))
@@ -110,6 +112,7 @@ public sealed class Orchestrator
         finally
         {
             Interlocked.Decrement(ref inFlight);
+            if (started is { } start && !cancellationToken.IsCancellationRequested) log.CueFinished(route!, start);
         }
     }
 
