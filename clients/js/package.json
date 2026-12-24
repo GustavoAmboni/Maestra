@@ -1,11 +1,11 @@
 {
-  "name": "@maestro/client",
+  "name": "@maestra/client",
   "version": "0.0.0",
-  "description": "Call C# methods from any web front-end through Maestro.",
+  "description": "Call C# methods from any web front-end through Maestra.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GustavoAmboni/Maestro.git",
+    "url": "git+https://github.com/GustavoAmboni/Maestra.git",
     "directory": "clients/js"
   },
   "publishConfig": {

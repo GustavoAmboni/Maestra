@@ -10,10 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Contribution guidelines, community files and PR policy check.
-- Project structure and shared contracts for the Maestro bridge.
-- Compile-time routing for [Maestro] sections and [Cue] methods, with build errors for invalid routes.
+- Project structure and shared contracts for the Maestra bridge.
+- Compile-time routing for [Maestra] sections and [Cue] methods, with build errors for invalid routes.
 - Orchestrator that routes front-end calls to C# cues, with concurrency and message-size limits.
 - ipc:// transport over named pipes (Unix domain sockets on Linux and macOS) for hosts without a native web channel.
-- Maestro.Photino: run a Maestro app in a cross-platform Photino window.
-- @maestro/client: maestro.play(route, payload) over Photino or ipc://.
+- Maestra.Photino: run a Maestra app in a cross-platform Photino window.
+- @maestra/client: maestra.play(route, payload) over Photino or ipc://.
 - Benchmarks for dispatch, transports and concurrency stress, with an allocation budget checked in tests.

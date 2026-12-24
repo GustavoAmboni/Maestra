@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 function listen(onSocket: (socket: Socket) => void): Promise<string> {
-  const address = `ipc://maestro-js-${randomUUID().replaceAll('-', '')}`;
+  const address = `ipc://maestra-js-${randomUUID().replaceAll('-', '')}`;
   return new Promise((resolve) => {
     server = createServer(onSocket);
     server.listen(toPipePath(address), () => resolve(address));

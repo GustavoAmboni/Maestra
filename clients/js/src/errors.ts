@@ -1,9 +1,9 @@
-export class MaestroError extends Error {
+export class MaestraError extends Error {
   readonly code: string;
 
   constructor(code: string, message: string) {
     super(message);
-    this.name = 'MaestroError';
+    this.name = 'MaestraError';
     this.code = code;
   }
 }

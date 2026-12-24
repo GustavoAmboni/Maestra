@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createClient, MaestroError } from '../src/index.js';
+import { createClient, MaestraError } from '../src/index.js';
 import { FakeTransport } from './fakeTransport.js';
 
 describe('createClient', () => {
@@ -45,14 +45,14 @@ describe('createClient', () => {
     await expect(second).resolves.toBe('second');
   });
 
-  it('rejects with a MaestroError on an error response', async () => {
+  it('rejects with a MaestraError on an error response', async () => {
     const transport = new FakeTransport();
     const call = createClient(transport).play('nope');
 
     transport.respond(0, { ok: false, error: { code: 'not_found', message: "No cue matches route 'nope'." } });
 
     const error = await call.catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(MaestroError);
+    expect(error).toBeInstanceOf(MaestraError);
     expect(error).toMatchObject({ code: 'not_found', message: "No cue matches route 'nope'." });
   });
 
