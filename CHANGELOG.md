@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Benchmarks for dispatch, transports and concurrency stress, with an allocation budget checked in tests.
 - NuGet packages `Maestra` and `Maestra.Photino` (0.0.1-beta), with symbols, a README and source link, built locally with `dotnet pack`.
 - `OrchestratorOptions.ErrorCode` turns your exceptions into your own error codes.
+- Failed calls and unknown routes are logged when your services include logging.
 
 ### Changed
 
