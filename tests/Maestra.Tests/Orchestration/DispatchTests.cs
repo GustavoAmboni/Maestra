@@ -30,6 +30,33 @@ public class DispatchTests
             """{"id":4,"ok":false,"error":{"code":"internal","message":"kaboom"}}""",
             await Run("""{"id":4,"route":"a"}""", With("a", (Action<CueCall>)(_ => throw new InvalidOperationException("kaboom")))));
 
+    static Task<string> Fail(Exception error, Func<Exception, string?> errorCode) =>
+        Run("""{"id":1,"route":"a"}""", With("a", (Action<CueCall>)(_ => throw error)), new OrchestratorOptions { ErrorCode = errorCode });
+
+    [Fact]
+    public async Task Mapped_exceptions_use_the_apps_code() =>
+        Assert.Equal(
+            """{"id":1,"ok":false,"error":{"code":"NotFoundError","message":"gone"}}""",
+            await Fail(new FileNotFoundException("gone"), e => e is FileNotFoundException ? "NotFoundError" : null));
+
+    [Fact]
+    public async Task Unmapped_exceptions_stay_internal() =>
+        Assert.Equal(
+            """{"id":1,"ok":false,"error":{"code":"internal","message":"kaboom"}}""",
+            await Fail(new InvalidOperationException("kaboom"), _ => null));
+
+    [Fact]
+    public async Task MaestraException_is_not_mapped() =>
+        Assert.Equal(
+            """{"id":1,"ok":false,"error":{"code":"bad_request","message":"m"}}""",
+            await Fail(new MaestraException("bad_request", "m"), _ => "mapped"));
+
+    [Fact]
+    public async Task A_failing_mapper_still_answers() =>
+        Assert.Equal(
+            """{"id":1,"ok":false,"error":{"code":"internal","message":"kaboom"}}""",
+            await Fail(new InvalidOperationException("kaboom"), _ => throw new FormatException("mapper")));
+
     [Fact]
     public async Task Partial_data_is_discarded_when_a_cue_throws() =>
         Assert.Equal(

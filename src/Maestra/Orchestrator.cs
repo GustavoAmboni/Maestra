@@ -88,17 +88,26 @@ public sealed class Orchestrator
             }
             WriteSuccess(response, id, data.WrittenSpan);
         }
-        catch (MaestraException e)
-        {
-            WriteError(response, id, e.Code, e.Message);
-        }
         catch (Exception e)
         {
-            WriteError(response, id, MaestraErrorCodes.Internal, e.Message);
+            WriteError(response, id, CodeFor(e), e.Message);
         }
         finally
         {
             Interlocked.Decrement(ref inFlight);
+        }
+    }
+
+    string CodeFor(Exception exception)
+    {
+        if (exception is MaestraException known) return known.Code;
+        try
+        {
+            return options.ErrorCode?.Invoke(exception) ?? MaestraErrorCodes.Internal;
+        }
+        catch (Exception)
+        {
+            return MaestraErrorCodes.Internal;
         }
     }
 

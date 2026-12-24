@@ -94,6 +94,7 @@ Good to know:
 - Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
 - To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
 - Maestra uses your JSON context's settings. To reject payloads with missing or unknown names, add `[JsonSourceGenerationOptions(UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectRequiredConstructorParameters = true)]` to it.
+- To send your own error codes, throw `MaestraException`, or map exceptions in one place: `new OrchestratorOptions { ErrorCode = e => e is FileNotFoundException ? "file_missing" : null }`. The front-end reads it as `error.code`.
 
 [`samples/Maestra.Sample`](samples/Maestra.Sample) shows how to serve built front-end files without a dev server.
 
