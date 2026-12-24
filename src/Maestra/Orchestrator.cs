@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Maestra;
 
@@ -10,12 +12,13 @@ public sealed class Orchestrator
 {
     const int EnvelopeBytes = 64;
 
-    static readonly JsonWriterOptions EnvelopeOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    internal static readonly JsonWriterOptions EnvelopeOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     readonly IRouteTable routes;
     readonly IServiceProvider services;
     readonly IServiceScopeFactory? scopes;
     readonly OrchestratorOptions options;
+    readonly OrchestratorLog log;
     int inFlight;
 
     public Orchestrator(IRouteTable routes, IServiceProvider? services = null, OrchestratorOptions? options = null)
@@ -25,6 +28,8 @@ public sealed class Orchestrator
         this.services = services ?? EmptyServiceProvider.Instance;
         this.options = options ?? new OrchestratorOptions();
         scopes = this.services.GetService(typeof(IServiceScopeFactory)) as IServiceScopeFactory;
+        var loggers = this.services.GetService(typeof(ILoggerFactory)) as ILoggerFactory;
+        log = new OrchestratorLog(loggers is null ? NullLogger.Instance : loggers.CreateLogger<Orchestrator>());
     }
 
     public ValueTask HandleAsync(ReadOnlyMemory<byte> request, IBufferWriter<byte> response, CancellationToken cancellationToken = default)
@@ -57,22 +62,26 @@ public sealed class Orchestrator
     internal async ValueTask RunAsync(ReadOnlyMemory<byte> request, IBufferWriter<byte> response, CancellationToken cancellationToken)
     {
         long? id = null;
+        string? route = null;
         try
         {
-            var valid = RequestReader.TryRead(request, out id, out var route, out var payload, out var error);
+            var valid = RequestReader.TryRead(request, out id, out route, out var payload, out var error);
             if (request.Length > options.MaxMessageBytes)
             {
                 WriteError(response, id, MaestraErrorCodes.BadRequest, "Message too large.");
+                log.RequestRejected("Message too large.");
                 return;
             }
             if (!valid)
             {
                 WriteError(response, id, MaestraErrorCodes.BadRequest, error!);
+                log.RequestRejected(error!);
                 return;
             }
             if (!routes.TryMatch(route!, out var handler, out var values))
             {
                 WriteError(response, id, MaestraErrorCodes.NotFound, $"No cue matches route '{route}'.");
+                log.RouteNotFound(route!);
                 return;
             }
             var data = new ArrayBufferWriter<byte>();
@@ -84,21 +93,36 @@ public sealed class Orchestrator
             if (data.WrittenCount > options.MaxMessageBytes - EnvelopeBytes)
             {
                 WriteError(response, id, MaestraErrorCodes.Internal, "Response too large.");
+                log.ResponseTooLarge(route!);
                 return;
             }
             WriteSuccess(response, id, data.WrittenSpan);
         }
-        catch (MaestraException e)
-        {
-            WriteError(response, id, e.Code, e.Message);
-        }
         catch (Exception e)
         {
-            WriteError(response, id, MaestraErrorCodes.Internal, e.Message);
+            var code = CodeFor(e);
+            WriteError(response, id, code, e.Message);
+            if (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                log.CueFailed(route!, code, e is MaestraException { QuotesPayload: true } ? null : e);
+            }
         }
         finally
         {
             Interlocked.Decrement(ref inFlight);
+        }
+    }
+
+    string CodeFor(Exception exception)
+    {
+        if (exception is MaestraException known) return known.Code;
+        try
+        {
+            return options.ErrorCode?.Invoke(exception) ?? MaestraErrorCodes.Internal;
+        }
+        catch (Exception)
+        {
+            return MaestraErrorCodes.Internal;
         }
     }
 

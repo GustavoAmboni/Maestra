@@ -24,6 +24,7 @@ public class BenchSection
     }
 }
 
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(BenchUser))]
 [JsonSerializable(typeof(BenchPayload))]
 [JsonSerializable(typeof(int))]

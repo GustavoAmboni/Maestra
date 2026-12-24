@@ -10,18 +10,23 @@ public sealed class PhotinoChannel : IMaestraChannel
     readonly Channel<string> outgoing = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
     readonly Action<string> send;
     readonly Action<Action> dispatch;
+    int draining;
 
     public PhotinoChannel(PhotinoWindow window)
         : this(handler => window.RegisterWebMessageReceivedHandler((_, message) => handler(message)), window.SendWebMessage, work => window.Invoke(work))
     {
+        window.LogVerbosity = 0;
     }
 
     internal PhotinoChannel(Action<Action<string>> subscribe, Action<string> send, Action<Action> dispatch)
     {
         this.send = send;
         this.dispatch = dispatch;
-        subscribe(message => MessageReceived?.Invoke(message));
-        _ = Task.Run(DrainAsync);
+        subscribe(message =>
+        {
+            if (Interlocked.Exchange(ref draining, 1) == 0) _ = Task.Run(DrainAsync);
+            MessageReceived?.Invoke(message);
+        });
     }
 
     public event Action<string>? MessageReceived;

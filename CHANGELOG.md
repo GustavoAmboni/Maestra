@@ -18,7 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - @maestra/client: maestra.play(route, payload) over Photino or ipc://.
 - Benchmarks for dispatch, transports and concurrency stress, with an allocation budget checked in tests.
 - NuGet packages `Maestra` and `Maestra.Photino` (0.0.1-beta), with symbols, a README and source link, built locally with `dotnet pack`.
+- `OrchestratorOptions.ErrorCode` turns your exceptions into your own error codes.
+- Failed calls and unknown routes are logged when your services include logging.
+- Events: `MessageBridge.Emit(name, data)` in C# and `maestra.on(event, handler)` in `@maestra/client`.
+- .NET 10 support in `Maestra` and `Maestra.Photino`.
+- `@maestra/client` is attached to each GitHub release.
 
 ### Changed
 
 - ipc:// answers many calls in flight on one connection over 10 times faster.
+- **Breaking:** payloads follow your JSON context's settings. Numbers sent as strings are rejected. Names in the wrong case no longer match, which leaves the value null **without an error** unless your context uses the strict settings in the README. To keep the old behaviour, add `[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]`.
