@@ -20,7 +20,8 @@ public readonly struct RouteValues
         get
         {
             if ((uint)index >= (uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
-            return route.AsSpan()[segments![index]];
+            var segment = route.AsSpan()[segments![index]];
+            return segment.Contains('%') ? Uri.UnescapeDataString(segment) : segment;
         }
     }
 }
