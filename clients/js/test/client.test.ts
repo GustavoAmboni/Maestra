@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createClient, MaestraError } from '../src/index.js';
 import { FakeTransport } from './fakeTransport.js';
 
@@ -78,5 +78,43 @@ describe('createClient', () => {
     transport.respond(1, { ok: true, data: 'user' });
 
     await expect(call).resolves.toBe('user');
+  });
+
+  it('hands an event to its handlers only', () => {
+    const transport = new FakeTransport();
+    const handler = vi.fn();
+    createClient(transport).on('nav.step', handler);
+
+    transport.deliver('{"event":"nav.step","data":{"direction":"back"}}');
+    transport.deliver('{"event":"app.closing","data":null}');
+
+    expect(handler.mock.calls).toEqual([[{ direction: 'back' }]]);
+  });
+
+  it('unsubscribes one registration at a time', () => {
+    const transport = new FakeTransport();
+    const client = createClient(transport);
+    const handler = vi.fn();
+    const off = client.on('n', handler);
+    client.on('n', handler);
+
+    off();
+    off();
+    transport.deliver('{"event":"n","data":1}');
+
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers an event to every handler even when one throws', () => {
+    const transport = new FakeTransport();
+    const client = createClient(transport);
+    const second = vi.fn();
+    client.on('n', () => {
+      throw new Error('boom');
+    });
+    client.on('n', second);
+
+    expect(() => transport.deliver('{"event":"n","data":1}')).toThrow('boom');
+    expect(second).toHaveBeenCalledWith(1);
   });
 });

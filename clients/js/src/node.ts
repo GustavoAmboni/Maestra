@@ -72,6 +72,7 @@ export function connectIpc(address: string, maxFrameBytes = defaultMaxFrameBytes
             );
           });
         },
+        on: client.on,
         close: () => socket.destroy(),
       });
     });

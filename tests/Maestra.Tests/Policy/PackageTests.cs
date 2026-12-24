@@ -33,6 +33,7 @@ public static class Dotnet
             WorkingDirectory = workingDirectory ?? "",
         };
         foreach (var (key, value) in environment) info.Environment[key] = value;
+        info.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         using var process = Process.Start(info)!;
         var stderr = process.StandardError.ReadToEndAsync();
         var log = process.StandardOutput.ReadToEnd() + stderr.Result;
@@ -66,6 +67,7 @@ public class PackageTests(PackedFeed feed) : IClassFixture<PackedFeed>
     {
         var entries = Entries(feed.Find(@"^Maestra\.\d.*\.nupkg$"));
 
+        Assert.Contains("lib/net10.0/Maestra.dll", entries);
         Assert.Contains("lib/net11.0/Maestra.dll", entries);
         Assert.Contains("analyzers/dotnet/cs/Maestra.Generator.dll", entries);
         Assert.Contains("README.md", entries);
@@ -76,10 +78,14 @@ public class PackageTests(PackedFeed feed) : IClassFixture<PackedFeed>
     {
         var nupkg = feed.Find(@"^Maestra\.Photino\.\d.*\.nupkg$");
         var spec = Nuspec(nupkg);
-        var dependencies = spec.Descendants().Where(e => e.Name.LocalName == "dependency").ToList();
+        var entries = Entries(nupkg);
+        var maestraVersions = spec.Descendants()
+            .Where(e => e.Name.LocalName == "dependency" && (string?)e.Attribute("id") == "Maestra")
+            .Select(e => e.Attribute("version")!.Value.Trim('[', ']', ','));
 
-        Assert.Contains("lib/net11.0/Maestra.Photino.dll", Entries(nupkg));
-        Assert.Equal(Meta(spec, "version"), dependencies.Single(d => (string?)d.Attribute("id") == "Maestra").Attribute("version")!.Value.Trim('[', ']', ','));
+        Assert.Contains("lib/net10.0/Maestra.Photino.dll", entries);
+        Assert.Contains("lib/net11.0/Maestra.Photino.dll", entries);
+        Assert.Equal([Meta(spec, "version"), Meta(spec, "version")], maestraVersions);
     }
 
     [Theory]
@@ -104,8 +110,10 @@ public class PackageTests(PackedFeed feed) : IClassFixture<PackedFeed>
     public void Packages_come_with_a_symbols_package(string pattern) =>
         Assert.Contains(Entries(feed.Find(pattern)), e => e.EndsWith(".pdb"));
 
-    [Fact]
-    public void A_project_that_references_only_Photino_gets_the_generated_routes()
+    [Theory]
+    [InlineData("net10.0")]
+    [InlineData("net11.0")]
+    public void A_project_that_references_only_Photino_gets_the_generated_routes(string framework)
     {
         var project = Directory.CreateTempSubdirectory("maestra-consumer-").FullName;
         var packages = Directory.CreateTempSubdirectory("maestra-packages-").FullName;
@@ -123,7 +131,7 @@ public class PackageTests(PackedFeed feed) : IClassFixture<PackedFeed>
             File.WriteAllText(Path.Combine(project, "Consumer.csproj"), $"""
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
-                    <TargetFramework>net11.0</TargetFramework>
+                    <TargetFramework>{framework}</TargetFramework>
                     <ImplicitUsings>enable</ImplicitUsings>
                   </PropertyGroup>
                   <ItemGroup>

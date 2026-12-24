@@ -25,16 +25,19 @@ Maestra closes that gap:
 
 ## Quick start
 
-Maestra isn't on NuGet or npm yet. You need the .NET 11 SDK and Node.js.
-
-To use the beta packages from your own project, build them into a local feed and install from it:
+Maestra isn't on NuGet or npm yet. Each [release](https://github.com/GustavoAmboni/Maestra/releases) has the packages:
 
 ```bash
-dotnet pack Maestra.slnx -c Release -o artifacts
-dotnet add package Maestra.Photino --version 0.0.1-beta --source ./artifacts
+gh release download v0.0.2-beta -R GustavoAmboni/Maestra -p "*.nupkg" -D ./packages
+dotnet new nugetconfig
+dotnet nuget add source ./packages --name maestra --configfile nuget.config
+dotnet add package Maestra.Photino --version 0.0.2-beta
+npm install https://github.com/GustavoAmboni/Maestra/releases/download/v0.0.2-beta/maestra-client-0.0.2-beta.tgz
 ```
 
-`Maestra.Photino` brings `Maestra` and its compile-time route generator with it. Use `--source <path-to-artifacts>` if your project lives elsewhere.
+`Maestra.Photino` brings `Maestra` and its compile-time route generator with it. Your app can target .NET 10 or .NET 11.
+
+Building this repository needs the .NET 11 SDK and Node.js; its tests also need the .NET 10 runtime.
 
 To try the sample, clone the repository and run it:
 
@@ -93,8 +96,26 @@ Good to know:
 - Encode text you put in a route, as you would in a URL: `` `fetch/file/${encodeURIComponent(name)}` ``.
 - Return a `Task` from cues that wait for files, databases or the network. A cue that blocks its thread slows down the others.
 - To inject services, pass your `IServiceProvider` to the `Orchestrator`. Each call gets its own section and its own service scope.
+- Register logging in that same `IServiceProvider` and Maestra logs failed calls. Payloads are never logged. Routes are, with the values in them, and so are the exceptions your cues throw.
+- Maestra uses your JSON context's settings. To reject payloads with missing or unknown names, add `[JsonSourceGenerationOptions(UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, RespectRequiredConstructorParameters = true)]` to it.
+- To send your own error codes, throw `MaestraException`, or map exceptions in one place: `new OrchestratorOptions { ErrorCode = e => e is FileNotFoundException ? "file_missing" : null }`. The front-end reads it as `error.code`.
 
 [`samples/Maestra.Sample`](samples/Maestra.Sample) shows how to serve built front-end files without a dev server.
+
+### Events
+
+The back-end can push events to the page through the `MessageBridge`:
+
+```csharp
+var bridge = new MessageBridge(orchestrator, channel, AppJson.Default);
+bridge.Emit("export.progress", new Progress(40));
+```
+
+```typescript
+const stop = maestra.on<{ percent: number }>('export.progress', ({ percent }) => show(percent));
+```
+
+Register the data's type in your JSON context, as you do for cues. `channel` is your `IMaestraChannel`. In a Photino window, use `new PhotinoChannel(window)` and this bridge instead of `UseMaestra`; events then wait until the page has made its first `maestra.play` call. Events don't travel over `ipc://` yet.
 
 ## AI-assisted development
 
